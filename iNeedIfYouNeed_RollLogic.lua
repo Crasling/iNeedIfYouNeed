@@ -33,8 +33,7 @@ local activeRolls = iNIF.activeRolls
 local AceComm = iNIF.AceComm
 
 -- Forward declarations for local functions used across sections
-local CheckIfAllGreeded
-local CheckEnchanterMode
+local CheckMonitoredRoll
 
 local function GetRemainingRollSeconds(rollID)
     local milliseconds = GetLootRollTimeLeft(rollID)
@@ -384,58 +383,6 @@ function iNIF.OnNinjaDetected(playerName, playerClass, itemLink, armorType)
 end
 
 -- ╭────────────────────────────────────────────────────────────────────────────────╮
--- │                       Roll Fairness Tracking                                  │
--- ╰────────────────────────────────────────────────────────────────────────────────╯
-
--- Track that a player participated in a roll
-function iNIF.TrackRollParticipation(playerName, rollID, rollType)
-    if not iNIFDB.rollTracker then return end
-    playerName = iNIF.CleanPlayerName(playerName)
-    local playerKey = iNIF.GetPlayerKey(playerName)
-    if not playerName or not playerKey then return end
-
-    -- The game can repeat loot chat lines. Count each player only once per roll.
-    local roll = iNIF.activeRolls[rollID]
-    if roll then
-        roll.trackerParticipants = roll.trackerParticipants or {}
-        if roll.trackerParticipants[playerKey] then return end
-        roll.trackerParticipants[playerKey] = rollType or true
-    end
-
-    if not iNIF.rollTracker.players[playerKey] then
-        iNIF.rollTracker.players[playerKey] = { name = playerName, wins = 0, rolls = 0, needWins = 0, greedWins = 0 }
-    end
-    iNIF.rollTracker.players[playerKey].name = playerName
-    iNIF.rollTracker.players[playerKey].rolls = iNIF.rollTracker.players[playerKey].rolls + 1
-    iNIF.rollTracker.totalRolls = iNIF.rollTracker.totalRolls + 1
-end
-
--- Track that a player won a roll
-function iNIF.TrackRollWin(playerName, itemLink)
-    if not iNIFDB.rollTracker then return end
-    playerName = iNIF.CleanPlayerName(playerName)
-    local playerKey = iNIF.GetPlayerKey(playerName)
-    if not playerName or not playerKey then return end
-
-    if not iNIF.rollTracker.players[playerKey] then
-        iNIF.rollTracker.players[playerKey] = { name = playerName, wins = 0, rolls = 0, needWins = 0, greedWins = 0 }
-    end
-    iNIF.rollTracker.players[playerKey].name = playerName
-    iNIF.rollTracker.players[playerKey].wins = iNIF.rollTracker.players[playerKey].wins + 1
-
-    table.insert(iNIF.rollTracker.history, {
-        itemLink = itemLink,
-        winner = playerName,
-        timestamp = GetTime(),
-    })
-
-    iNIF:DebugMsg("Roll win tracked: " .. playerName .. " won " .. (itemLink or "?"), 3)
-
-    -- Update luck meter if visible
-    if iNIF.UpdateLuckMeter then iNIF.UpdateLuckMeter() end
-end
-
--- ╭────────────────────────────────────────────────────────────────────────────────╮
 -- │                            Checkbox Creation                                   │
 -- ╰────────────────────────────────────────────────────────────────────────────────╯
 local function CreateCheckbox(parent, rollID)
@@ -607,8 +554,8 @@ function iNIF:OnCommReceived(prefix, message, distribution, sender)
         end
 
         -- Check if we should auto-roll based on iNIF decisions
-        if roll.checkboxEnabled and roll.greedClicked then
-            CheckIfAllGreeded(rollID)
+        if not iNIFDB.enchanterMode then
+            CheckMonitoredRoll(rollID)
         end
 
     elseif msgType == "ENCHANTER_MODE" then
@@ -628,126 +575,55 @@ end
 -- │                            Decision Logic                                      │
 -- ╰────────────────────────────────────────────────────────────────────────────────╯
 
--- Submit the held Greed as soon as every other eligible player has also chosen
--- Greed. If anyone passes, keep waiting so a late Need can still be mirrored.
-CheckIfAllGreeded = function(rollID)
-    local roll = activeRolls[rollID]
-    if not roll or roll.processed or roll.ambiguousItem or not roll.checkboxEnabled or not roll.greedClicked then
-        return false
+local function SubmitEnchanterNeed(rollID, roll)
+    roll.processed = true
+    roll.enchanterNeedSent = true
+    RollOnLoot(rollID, 1)
+
+    local channel = IsInRaid() and "RAID" or IsInGroup() and "PARTY"
+    local itemLink = roll.itemLink
+    if AceComm and channel then
+        iNIF:SendCommMessage("iNIF", "ENCHANTER_MODE|" .. rollID .. "|" .. itemLink, channel, nil, "NORMAL")
     end
-
-    -- START_LOOT_ROLL stores only the other connected and visible players who
-    -- can participate. The local player is deliberately not part of this count.
-    local eligibleOtherCount = roll.eligibleCount or 0
-
-    -- Count how many have greeded (from CHAT_MSG_LOOT)
-    local greedCount = 0
-    for _ in pairs(roll.greedRolls) do
-        greedCount = greedCount + 1
-    end
-
-    -- Count iNIF users who clicked Greed+checkbox (via AceComm)
-    -- These won't show in CHAT_MSG_LOOT until they actually roll
-    local iNIFGreedCount = 0
-    if roll.iNIFGreeds then
-        for playerName, _ in pairs(roll.iNIFGreeds) do
-            -- Only count if they're NOT already in greedRolls (avoid double-counting)
-            if not roll.greedRolls[playerName] then
-                iNIFGreedCount = iNIFGreedCount + 1
-            end
+    C_Timer.After(0.5, function()
+        Print(L["EnchanterModeNeeded"] .. itemLink)
+        if channel then
+            SendChatMessage(string.format(L["EnchanterModePartyMsg"], itemLink), channel)
         end
-    end
-
-    -- Count how many have passed
-    local passCount = 0
-    for _ in pairs(roll.passRolls) do
-        passCount = passCount + 1
-    end
-
-    local otherGreedCount = greedCount + iNIFGreedCount
-    local decidedCount = otherGreedCount + passCount
-
-    local decisionSignature = table.concat({ greedCount, iNIFGreedCount, passCount, eligibleOtherCount }, ":")
-    if roll.lastDecisionDebugSignature ~= decisionSignature then
-        roll.lastDecisionDebugSignature = decisionSignature
-        iNIF:DebugMsg("Other-player decisions: " .. greedCount .. " greeds (chat), "
-            .. iNIFGreedCount .. " greeds (iNIF), " .. passCount .. " passes = "
-            .. decidedCount .. "/" .. eligibleOtherCount
-            .. " for rollID " .. rollID)
-    end
-
-    if eligibleOtherCount > 0 and otherGreedCount >= eligibleOtherCount and passCount == 0 then
-        iNIF:DebugMsg("Every other eligible player chose Greed; submitting monitored Greed for rollID " .. rollID .. ".", 3)
-        ProcessRoll(rollID)
-        return true
-    end
-
-    return false
+    end)
 end
 
--- ╭────────────────────────────────────────────────────────────────────────────────╮
--- │                             Enchanter Mode                                     │
--- ╰────────────────────────────────────────────────────────────────────────────────╯
-CheckEnchanterMode = function(rollID)
+CheckMonitoredRoll = function(rollID)
     local roll = activeRolls[rollID]
-    if not roll or roll.processed or roll.ambiguousItem then return end
-    if not iNIFDB.enchanterMode then return end
-    if not iNIFDB.enabled then return end
+    if not roll or roll.processed or roll.ambiguousItem or roll.needDetected
+        or not roll.checkboxEnabled or not roll.greedClicked then return end
+    if iNIFDB.enchanterMode and (not iNIFDB.enabled or roll.enchanterNeedSent) then return end
 
-    -- Require checkbox + greed click (same as normal iNIF)
-    if not roll.checkboxEnabled or not roll.greedClicked then return end
-
-    -- Don't act if someone needed
-    if roll.needDetected then return end
-
-    -- Use the eligible count captured at START_LOOT_ROLL (only connected + visible players)
-    local partySize = roll.eligibleCount or 0
-
-    local greedCount = CountTable(roll.greedRolls)
-    local passCount = CountTable(roll.passRolls)
-
-    -- Count iNIF users (avoid double-counting)
-    local iNIFGreedCount = 0
-    if roll.iNIFGreeds then
-        for playerName, _ in pairs(roll.iNIFGreeds) do
-            if not roll.greedRolls[playerName] then
-                iNIFGreedCount = iNIFGreedCount + 1
-            end
+    local greed, pass, reserved = 0, 0, 0
+    for playerKey in pairs(roll.eligiblePlayers) do
+        local decision = roll.decisions[playerKey]
+        if decision == "greed" then
+            greed = greed + 1
+        elseif decision == "pass" then
+            pass = pass + 1
+        elseif not decision and roll.iNIFGreeds[playerKey] then
+            reserved = reserved + 1
+        end
+    end
+    local decided = greed + pass + reserved
+    local expected = roll.eligibleCount
+    if iNIFDB.debug then
+        local signature = table.concat({ greed, pass, reserved, expected }, ":")
+        if signature ~= roll.lastDecisionDebugSignature then
+            roll.lastDecisionDebugSignature = signature
+            iNIF:DebugMsg(string.format("Roll %d: %d/%d decided (%d Greed, %d Pass, %d iNIF Greed).",
+                rollID, decided, expected, greed, pass, reserved), 3)
         end
     end
 
-    local decidedCount = greedCount + iNIFGreedCount + passCount
-
-    iNIF:DebugMsg("Enchanter Mode check: " .. decidedCount .. "/" .. partySize .. " decided, needDetected=" .. tostring(roll.needDetected) .. ", quality=" .. tostring(roll.itemQuality))
-
-    if partySize > 0 and decidedCount >= partySize then
-        -- Everyone decided, nobody needed → Need for disenchant!
-        roll.processed = true
-        roll.enchanterNeedSent = true
-        RollOnLoot(rollID, 1) -- 1 = Need
-
-        -- Send AceComm notification to other iNIF users
-        if AceComm and (IsInGroup() or IsInRaid()) then
-            local distribution = IsInRaid() and "RAID" or "PARTY"
-            local message = "ENCHANTER_MODE|" .. rollID .. "|" .. roll.itemLink
-            iNIF:SendCommMessage("iNIF", message, distribution, nil, "NORMAL")
-        end
-
-        -- Chat notification
-        local itemLink = roll.itemLink
-        C_Timer.After(0.5, function()
-            Print(L["EnchanterModeNeeded"] .. itemLink)
-        end)
-
-        -- Party/Raid announcement (FORCED — always announce enchanter needs for transparency)
-        if IsInGroup() or IsInRaid() then
-            local channel = IsInRaid() and "RAID" or "PARTY"
-            local capturedItemLink = roll.itemLink
-            C_Timer.After(0.5, function()
-                SendChatMessage(string.format(L["EnchanterModePartyMsg"], capturedItemLink), channel)
-            end)
-        end
-    end
+    if expected == 0 or decided < expected then return end
+    if iNIFDB.enchanterMode then SubmitEnchanterNeed(rollID, roll)
+    else ProcessRoll(rollID) end
 end
 
 -- ╭────────────────────────────────────────────────────────────────────────────────╮
@@ -771,6 +647,70 @@ local function GetRollButton(frame, kind)
             or container[kind] or container[lowerKind]
     end
     return Find(frame) or Find(frame.LootButtonContainer)
+end
+
+local choiceTooltip, hoveredChoice
+
+local function CloseLootChoiceTooltip()
+    hoveredChoice = nil
+    if choiceTooltip then choiceTooltip:Hide() end
+end
+
+function iNIF.RefreshLootChoiceTooltip(roll)
+    local hover = hoveredChoice
+    if not hover or hover.roll ~= roll then return end
+    local frame, button = hover.frame, hover.button
+    local rollID = frame.rollID
+    if not iNIFDB.enabled or frame.iNIF_HiddenRoll or not frame:IsShown()
+        or not iNIF.IsSafeValue(rollID) or activeRolls[rollID] ~= roll then
+        CloseLootChoiceTooltip()
+        return
+    end
+
+    local players, hasChoices = {}, not roll.ambiguousItem
+    for _, player in pairs(roll.choicePlayers or {}) do
+        if iNIF.IsVisibleLootChoice(roll, player) then
+            hasChoices = true
+            if player.choice == hover.choice then players[#players + 1] = player end
+        end
+    end
+    table.sort(players, function(a, b) return a.name < b.name end)
+
+    if not choiceTooltip then
+        choiceTooltip = CreateFrame("GameTooltip", "iNIFLootChoiceTooltip", UIParent, "GameTooltipTemplate")
+        choiceTooltip:EnableMouse(false)
+        choiceTooltip:SetClampedToScreen(true)
+    end
+    if GameTooltip and GameTooltip:IsOwned(button) then GameTooltip:Hide() end
+    choiceTooltip:SetOwner(button, "ANCHOR_RIGHT")
+    choiceTooltip:ClearLines()
+    local title = hasChoices and string.format("%s (%d)", hover.title, #players) or hover.title
+    choiceTooltip:SetText(title)
+    if #players == 0 then
+        local key = hasChoices and "RollTooltipEmpty" or "RollTooltipIdentical"
+        choiceTooltip:AddLine(L[key], 0.75, 0.75, 0.75, true)
+    end
+    for _, player in ipairs(players) do
+        choiceTooltip:AddLine(iNIF.FormatRollPlayerName(player.name, player), 1, 1, 1)
+    end
+    choiceTooltip:Show()
+end
+
+local function HookRollChoiceTooltip(frame, button, choice, title)
+    if not button then return end
+    button:HookScript("OnEnter", function(self)
+        local rollID = frame.rollID
+        if not iNIF.IsSafeValue(rollID) then return end
+        local roll = activeRolls[rollID]
+        if not roll then return end
+        hoveredChoice = { frame = frame, button = self, roll = roll, choice = choice, title = title }
+        iNIF.RefreshLootChoiceTooltip(roll)
+    end)
+    local function OnLeave(self)
+        if hoveredChoice and hoveredChoice.button == self then CloseLootChoiceTooltip() end
+    end
+    button:HookScript("OnLeave", OnLeave)
+    button:HookScript("OnHide", OnLeave)
 end
 
 -- Forever owns group-roll frames through the modern GroupLootContainer.
@@ -826,6 +766,7 @@ local function DisableLootFrameInput(control, inputs)
     end
     inputs[#inputs + 1] = input
     if GameTooltip and GameTooltip:IsOwned(control) then GameTooltip:Hide() end
+    if hoveredChoice and hoveredChoice.button == control then CloseLootChoiceTooltip() end
     for _, child in ipairs({ control:GetChildren() }) do
         DisableLootFrameInput(child, inputs)
     end
@@ -847,18 +788,20 @@ end
 function iNIF.RefreshRollCountLabels()
     local visible = iNIFDB.showRollCounts and true or false
     for _, frame in ipairs(iNIF.GetLootRollFrames()) do
-        if frame then
-            if frame.iNIF_NeedCount  then frame.iNIF_NeedCount:SetShown(visible)  end
-            if frame.iNIF_GreedCount then frame.iNIF_GreedCount:SetShown(visible) end
-            if frame.iNIF_PassCount  then frame.iNIF_PassCount:SetShown(visible)  end
+        if frame.iNIF_NeedCount then frame.iNIF_NeedCount:SetShown(visible) end
+        if frame.iNIF_GreedCount then frame.iNIF_GreedCount:SetShown(visible) end
+        if frame.iNIF_PassCount then frame.iNIF_PassCount:SetShown(visible) end
+        if visible and frame:IsShown() and iNIF.IsSafeValue(frame.rollID) then
+            iNIF.UpdateRollCounters(frame.rollID)
         end
     end
 end
 
 function iNIF.UpdateRollCounters(rollID)
-    if not iNIFDB.showRollCounts then return end
     local roll = activeRolls[rollID]
     if not roll then return end
+    iNIF.RefreshLootChoiceTooltip(roll)
+    if not iNIFDB.showRollCounts then return end
 
     -- Try stored frame reference first (works for both real and test frames)
     local frame = roll.frame
@@ -876,11 +819,11 @@ function iNIF.UpdateRollCounters(rollID)
         end
     end
 
-    if frame then
-        if frame.iNIF_NeedCount  then frame.iNIF_NeedCount:SetText(roll.ambiguousItem and "?" or FormatRollCount(roll.needCount))  end
-        if frame.iNIF_GreedCount then frame.iNIF_GreedCount:SetText(roll.ambiguousItem and "?" or FormatRollCount(roll.greedCount)) end
-        if frame.iNIF_PassCount  then frame.iNIF_PassCount:SetText(roll.ambiguousItem and "?" or FormatRollCount(roll.passCount))  end
-    end
+    if not frame then return end
+    local counts = iNIF.GetLootChoiceCounts(roll)
+    if frame.iNIF_NeedCount then frame.iNIF_NeedCount:SetText(counts and FormatRollCount(counts.need) or "?") end
+    if frame.iNIF_GreedCount then frame.iNIF_GreedCount:SetText(counts and FormatRollCount(counts.greed) or "?") end
+    if frame.iNIF_PassCount then frame.iNIF_PassCount:SetText(counts and FormatRollCount(counts.pass) or "?") end
 end
 
 -- ╭────────────────────────────────────────────────────────────────────────────────╮
@@ -909,6 +852,7 @@ function iNIF.EnhanceRollFrame(frame, rollID)
     frame.iNIF_Checkbox = checkbox
     frame.iNIF_Enhanced = true
     frame:HookScript("OnHide", function(self)
+        if hoveredChoice and hoveredChoice.frame == self then CloseLootChoiceTooltip() end
         iNIF.RestoreLootRollFrame(self)
         checkbox:SetChecked(false)
     end)
@@ -924,58 +868,55 @@ function iNIF.EnhanceRollFrame(frame, rollID)
 
     -- Roll count labels (Need / Greed / Pass counters)
     -- Positioned bottom-right of the button icon, matching default WoW roll count style
-    if iNIFDB.showRollCounts ~= false then
-        local needBtn = GetRollButton(frame, "Need")
-        local greedBtn = GetRollButton(frame, "Greed")
-        local passBtn = GetRollButton(frame, "Pass")
-
-        if iNIFDB.debug and (not needBtn or not greedBtn or not passBtn) then
-            local childNames = {}
-            for k, v in pairs(frame) do
+    local needBtn = GetRollButton(frame, "Need")
+    local greedBtn = GetRollButton(frame, "Greed")
+    local passBtn = GetRollButton(frame, "Pass")
+    HookRollChoiceTooltip(frame, needBtn, "need", L["RollTrackerNeed"])
+    HookRollChoiceTooltip(frame, greedBtn, "greed", L["RollTrackerGreed"])
+    HookRollChoiceTooltip(frame, passBtn, "pass", L["RollTrackerPass"])
+    if iNIFDB.debug and (not needBtn or not greedBtn or not passBtn) then
+        local childNames = {}
+        for k, v in pairs(frame) do
+            if type(v) == "table" and type(k) == "string" then
+                table.insert(childNames, k)
+            end
+        end
+        local containerNames = {}
+        if frame.LootButtonContainer then
+            for k, v in pairs(frame.LootButtonContainer) do
                 if type(v) == "table" and type(k) == "string" then
-                    table.insert(childNames, k)
+                    table.insert(containerNames, k)
                 end
             end
-            local containerNames = {}
-            if frame.LootButtonContainer then
-                for k, v in pairs(frame.LootButtonContainer) do
-                    if type(v) == "table" and type(k) == "string" then
-                        table.insert(containerNames, k)
-                    end
-                end
-            end
-            iNIF:DebugMsg("Loot frame button lookup incomplete. Frame keys: "
-                .. table.concat(childNames, ", ") .. "; LootButtonContainer keys: "
-                .. table.concat(containerNames, ", "), 2)
         end
-
-        local function MakeCountLabel(anchorBtn, r, g, b)
-            local anchor = anchorBtn.icon or anchorBtn.Icon or anchorBtn
-            -- Create on the button itself, not the parent frame — children always
-            -- render on top of their parent, so attaching to the button ensures
-            -- the number draws above all of the button's own textures.
-            local lbl = anchorBtn:CreateFontString(nil, "OVERLAY", "GameFontHighlight", 7)
-            lbl:SetPoint("BOTTOMRIGHT", anchor, "BOTTOMRIGHT", 1, 1)
-            lbl:SetWidth(26)
-            lbl:SetJustifyH("RIGHT")
-            lbl:SetText("0")
-            lbl:SetTextColor(r, g, b, 1)
-            local fontPath = GameFontHighlight:GetFont()
-            lbl:SetFont(fontPath, 13, "OUTLINE")
-            lbl:SetShadowOffset(1, -1)
-            lbl:SetShadowColor(0, 0, 0, 0.9)
-            return lbl
-        end
-
-        if needBtn  then frame.iNIF_NeedCount  = MakeCountLabel(needBtn,  1,    0.2,  0.2)  end
-        if greedBtn then frame.iNIF_GreedCount = MakeCountLabel(greedBtn, 0.2,  0.9,  0.2)  end
-        if passBtn  then frame.iNIF_PassCount  = MakeCountLabel(passBtn,  0.65, 0.65, 0.65) end
+        iNIF:DebugMsg("Loot frame button lookup incomplete. Frame keys: "
+            .. table.concat(childNames, ", ") .. "; LootButtonContainer keys: "
+            .. table.concat(containerNames, ", "), 2)
     end
+
+    local function MakeCountLabel(anchorBtn, r, g, b)
+        local anchor = anchorBtn.icon or anchorBtn.Icon or anchorBtn
+        local lbl = anchorBtn:CreateFontString(nil, "OVERLAY", "GameFontHighlight", 7)
+        lbl:SetPoint("BOTTOMRIGHT", anchor, "BOTTOMRIGHT", 1, 1)
+        lbl:SetWidth(26)
+        lbl:SetJustifyH("RIGHT")
+        lbl:SetText("0")
+        lbl:SetTextColor(r, g, b, 1)
+        local fontPath = GameFontHighlight:GetFont()
+        lbl:SetFont(fontPath, 13, "OUTLINE")
+        lbl:SetShadowOffset(1, -1)
+        lbl:SetShadowColor(0, 0, 0, 0.9)
+        lbl:SetShown(iNIFDB.showRollCounts)
+        return lbl
+    end
+    if needBtn then frame.iNIF_NeedCount = MakeCountLabel(needBtn, 1, 0.2, 0.2) end
+    if greedBtn then frame.iNIF_GreedCount = MakeCountLabel(greedBtn, 0.2, 0.9, 0.2) end
+    if passBtn then frame.iNIF_PassCount = MakeCountLabel(passBtn, 0.65, 0.65, 0.65) end
 
     -- Forever routes clicks straight to its loot button even when an addon
     -- child overlays it, so replace this one handler and retain the original
     -- for ordinary unchecked Greed clicks.
-    local greedButton = GetRollButton(frame, "Greed")
+    local greedButton = greedBtn
     if greedButton then
         local originalOnClick = greedButton:GetScript("OnClick")
         greedButton:SetScript("OnClick", function(self, button, ...)
@@ -1020,18 +961,14 @@ function iNIF.EnhanceRollFrame(frame, rollID)
                         neededBy = nil,
                         processed = false,
                         itemLink = itemLink or name or "Unknown Item",
+                        itemCount = iNIF.IsSafeValue(count) and type(count) == "number" and count > 1 and count or nil,
                         itemQuality = quality or 0,
                         checkboxEnabled = false,
                         greedClicked = false,
-                        greedRolls = {},
-                        passRolls = {},
                         iNIFGreeds = {},
                         iNIFCommSent = false,
                         enchanterNeedSent = false,
                         ourDecisionTime = nil,  -- Time when WE clicked Greed+checkbox
-                        needCount = 0,
-                        greedCount = 0,
-                        passCount = 0,
                     }
                     roll = activeRolls[currentRollID]
                     iNIF.PrepareLootRoll(currentRollID)
@@ -1114,12 +1051,7 @@ function iNIF.EnhanceRollFrame(frame, rollID)
                         Print(string.format(L["ChatMonitoring"], roll.itemLink))
                     end
 
-                    -- Check if everyone has already greeded (handles late Greed+checkbox click)
-                    if iNIFDB.enchanterMode then
-                        CheckEnchanterMode(currentRollID)
-                    else
-                        CheckIfAllGreeded(currentRollID)
-                    end
+                    CheckMonitoredRoll(currentRollID)
 
                     -- DON'T call the original handler - we handle the roll later
                     return
@@ -1156,13 +1088,6 @@ function iNIF.OnNeedDetected(playerName, itemLink, explicitRollID)
             -- Match by item link or by checking if itemLink contains the roll item
             if iNIF.LootItemsMatch(itemLink, rollItemLink) then
                 iNIF:DebugMsg("Matched Need to rollID: " .. rollID)
-
-                -- Increment Need counter (count all players including self)
-                roll.needCount = (roll.needCount or 0) + 1
-                iNIF.UpdateRollCounters(rollID)
-
-                -- Track every participant, including the local player.
-                iNIF.TrackRollParticipation(playerName, rollID, "need")
 
                 -- Check if it's not us
                 local myName = iNIF.GetUnitPlayerName("player")
@@ -1227,101 +1152,21 @@ function iNIF.OnNeedDetected(playerName, itemLink, explicitRollID)
     end
 end
 
--- This function is called when we detect a Greed from CHAT_MSG_LOOT
-function iNIF.OnGreedDetected(playerName, itemLink, explicitRollID)
+local function RecordNonNeedChoice(playerName, itemLink, choice, explicitRollID)
     playerName = iNIF.CleanPlayerName(playerName)
-    local playerKey = iNIF.GetPlayerKey(playerName)
-    if not playerName or not playerKey then return end
-    local selectedRollID = iNIF.ResolveLootDecision(playerName, itemLink, "greed", explicitRollID)
-    if not selectedRollID then return end
-    iNIF:DebugMsg("CHAT: Greed detected from " .. playerName .. " for " .. (itemLink or "unknown item"), 3) -- INFO
+    if not playerName then return end
+    local rollID = iNIF.ResolveLootDecision(playerName, itemLink, choice, explicitRollID)
+    if not rollID then return end
 
-    local myName = iNIF.GetUnitPlayerName("player")
-
-    -- Find the matching active roll
-    for rollID, roll in pairs(activeRolls) do
-        if rollID == selectedRollID and not roll.processed then
-            local rollItemLink = roll.itemLink
-
-            -- Match by item link
-            if iNIF.LootItemsMatch(itemLink, rollItemLink) then
-                -- Increment Greed counter (count all players including self)
-                roll.greedCount = (roll.greedCount or 0) + 1
-                iNIF.UpdateRollCounters(rollID)
-
-                -- Track every participant, including the local player.
-                iNIF.TrackRollParticipation(playerName, rollID, "greed")
-
-                -- Track this greed (ignore our own) - track ALL greeds, not just when monitoring
-                if not iNIF.PlayerNamesMatch(playerName, myName) then
-                    roll.greedRolls[playerKey] = playerName
-                    iNIF:DebugMsg("Tracked Greed from " .. playerName .. " for rollID " .. rollID)
-
-                    -- Only check if everyone greeded/decided if we're actively monitoring
-                    if roll.checkboxEnabled and roll.greedClicked then
-                        if iNIFDB.enchanterMode then
-                            CheckEnchanterMode(rollID)
-                        else
-                            CheckIfAllGreeded(rollID)
-                        end
-                    end
-                    return
-                end
-            end
-        end
-    end
+    CheckMonitoredRoll(rollID)
 end
 
--- This function is called when we detect a Pass from CHAT_MSG_LOOT
+function iNIF.OnGreedDetected(playerName, itemLink, explicitRollID)
+    RecordNonNeedChoice(playerName, itemLink, "greed", explicitRollID)
+end
+
 function iNIF.OnPassDetected(playerName, itemLink, explicitRollID)
-    playerName = iNIF.CleanPlayerName(playerName)
-    local playerKey = iNIF.GetPlayerKey(playerName)
-    if not playerName or not playerKey then return end
-    local selectedRollID = iNIF.ResolveLootDecision(playerName, itemLink, "pass", explicitRollID)
-    if not selectedRollID then return end
-    iNIF:DebugMsg("CHAT: Pass detected from " .. playerName .. " for " .. (itemLink or "unknown item"), 3) -- INFO
-
-    -- Find the matching active roll
-    for rollID, roll in pairs(activeRolls) do
-        if rollID == selectedRollID and not roll.processed then
-            -- Check if this is the same item (compare item links or names)
-            local rollItemLink = roll.itemLink
-
-            -- Match by item link or by checking if itemLink contains the roll item
-            if iNIF.LootItemsMatch(itemLink, rollItemLink) then
-                iNIF:DebugMsg("Matched Pass to rollID: " .. rollID)
-
-                -- Increment Pass counter (count all players including self)
-                roll.passCount = (roll.passCount or 0) + 1
-                iNIF.UpdateRollCounters(rollID)
-
-                -- Track every participant, including the local player.
-                iNIF.TrackRollParticipation(playerName, rollID, "pass")
-
-                -- Check if it's not us
-                local myName = iNIF.GetUnitPlayerName("player")
-                if not iNIF.PlayerNamesMatch(playerName, myName) then
-                    iNIF:DebugMsg("Pass from OTHER PLAYER: " .. playerName)
-
-                    -- Track this pass
-                    roll.passRolls[playerKey] = playerName
-                    iNIF:DebugMsg("Tracked Pass from " .. playerName .. " for rollID " .. rollID)
-
-                    -- Only check if everyone decided if we're actively monitoring
-                    if roll.checkboxEnabled and roll.greedClicked then
-                        if iNIFDB.enchanterMode then
-                            CheckEnchanterMode(rollID)
-                        else
-                            CheckIfAllGreeded(rollID)
-                        end
-                    end
-                    return
-                else
-                    iNIF:DebugMsg("Ignoring my own Pass: " .. playerName)
-                end
-            end
-        end
-    end
+    RecordNonNeedChoice(playerName, itemLink, "pass", explicitRollID)
 end
 
 -- ╭────────────────────────────────────────────────────────────────────────────────╮
@@ -1337,43 +1182,21 @@ local function OnUpdate(self, elapsed)
     end
     updateTimer = 0
 
+    local now = GetTime()
     for rollID, roll in pairs(activeRolls) do
-        if not roll.processed then
-            -- Check if everyone has decided (periodic check to catch delayed chat events OR iNIF comm messages)
-            if roll.checkboxEnabled and roll.greedClicked then
-                if iNIFDB.enchanterMode then
-                    -- Enchanter Mode: Need if everyone decided and nobody needed
-                    if not roll.enchanterNeedSent then
-                        CheckEnchanterMode(rollID)
-                    end
-                else
-                    -- Normal iNIF (or Enchanter Mode with quality < green): Greed if everyone decided, Need if someone needed
-                    CheckIfAllGreeded(rollID)
-                end
-            end
-
+        if roll.processed then
+            if now >= roll.startTime + roll.initialDuration then iNIF.CompleteLootRoll(rollID) end
+        else
             local remainingTime = GetRemainingRollSeconds(rollID)
-            -- One stale/secret roll timer must not stop the other active rolls or
-            -- the monitor window from updating during this pass.
-            if remainingTime ~= nil then
-                -- Timer fallback at 2 seconds remaining
-                if remainingTime <= 2 and roll.checkboxEnabled and roll.greedClicked then
-                    if iNIFDB.enchanterMode then
-                        -- Enchanter Mode: Need for disenchant if nobody needed
-                        if not roll.enchanterNeedSent and not roll.needDetected and not roll.processed then
-                            iNIF:DebugMsg("Enchanter Mode timer fallback for rollID: " .. rollID)
-                            CheckEnchanterMode(rollID)
-                        end
-                    else
-                        -- Normal iNIF (or Enchanter Mode with quality < green): Greed (nobody needed)
-                        iNIF:DebugMsg("Timer reached 2 seconds for rollID: " .. rollID .. " (remaining: " .. string.format("%.1f", remainingTime) .. "s)")
-                        ProcessRoll(rollID)
-                    end
-
-                elseif remainingTime < 0 then
-                    -- Roll expired - clean up to prevent memory leak
-                    iNIF:DebugMsg("Roll expired for rollID: " .. rollID .. (roll.checkboxEnabled and " (was being monitored)" or " (not monitored)"))
-                    activeRolls[rollID] = nil
+            -- A stale or restricted timer must not interrupt other rolls.
+            if remainingTime and remainingTime < 0 then
+                iNIF.CompleteLootRoll(rollID)
+            else
+                CheckMonitoredRoll(rollID)
+                if not roll.processed and remainingTime and remainingTime <= 2 and not iNIFDB.enchanterMode
+                    and roll.checkboxEnabled and roll.greedClicked then
+                    iNIF:DebugMsg("Timer reached 2 seconds for rollID: " .. rollID)
+                    ProcessRoll(rollID)
                 end
             end
         end

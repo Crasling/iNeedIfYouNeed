@@ -67,7 +67,7 @@ L["MonitorWindowHidden"] = "Monitor window hidden. Re-enable debug mode to show 
 -- │                               Checkbox Tooltip                                 │
 -- ╰────────────────────────────────────────────────────────────────────────────────╯
 L["CheckboxTooltipTitle"] = "Need if someone needs"
-L["CheckboxTooltipDesc"] = "When greeding: Automatically roll Need if someone else rolls Need, otherwise Greed at the end of the timer."
+L["CheckboxTooltipDesc"] = "Roll Need if someone else chooses Need. Otherwise, roll Greed when everyone has chosen or the timer is about to expire."
 L["CheckboxTooltipTitleEnchanter"] = "Need for disenchant"
 L["CheckboxTooltipDescEnchanter"] = "Enchanter Mode: Automatically roll Need if nobody else needs this item. Announces to party/raid."
 
@@ -79,8 +79,8 @@ L["ChatNobodyNeeded"] = " on %s (nobody needed)"
 L["ChatRollingNeed"] = Colors.Red .. "Rolled NEED" .. Colors.Reset
 L["ChatBecauseNeeded"] = " on %s because " .. Colors.Yellow .. "%s" .. Colors.Reset .. " needed it"
 L["ChatPartyAutoNeed"] = "[iNIF]: Automatically needed on %s because %s needed."
-L["ChatMonitoring"] = Colors.iNIF .. "Monitoring %s... Will Need if someone Needs, otherwise Greed at end of timer."
-L["DuplicateRollManual"] = "Identical items are being rolled on. Loot chat cannot identify each copy. Counters show ?; choose Need, Greed or Pass manually for these items."
+L["ChatMonitoring"] = Colors.iNIF .. "Monitoring %s. Waiting for the other players' rolls."
+L["DuplicateRollManual"] = "Identical items are being rolled on. Counters update when choices can be matched to each copy. Choose Need, Greed or Pass manually for these items."
 L["ChatMonitoringEnchanter"] = Colors.iNIF .. "Monitoring %s... Will Need for disenchant if nobody else Needs."
 
 -- ╭────────────────────────────────────────────────────────────────────────────────╮
@@ -89,20 +89,12 @@ L["ChatMonitoringEnchanter"] = Colors.iNIF .. "Monitoring %s... Will Need for di
 L["TooltipLeftClick"] = Colors.Yellow .. "Left Click: " .. Colors.Orange
 L["TooltipToggleAddon"] = "Enable/Disable addon"
 L["TooltipShiftLeftClick"] = Colors.Yellow .. "Shift+Left Click: " .. Colors.Orange
-L["TooltipShowFrames"] = "Show hidden loot frames"
 L["TooltipRightClick"] = Colors.Yellow .. "Right Click: " .. Colors.Orange
-L["TooltipOpenSettings"] = "Open settings"
+L["TooltipToggleSettings"] = "Toggle settings"
 L["TooltipStatus"] = Colors.Yellow .. "Status: " .. Colors.Reset
 L["StatusEnabled"] = Colors.Green .. "Smart looting activated" .. Colors.Reset
 L["StatusDisabled"] = Colors.Red .. "Smart looting deactivated" .. Colors.Reset
 L["StatusEnchanterMode"] = "|cFFAA55FF" .. "Smart disenchanter activated" .. Colors.Reset
-
--- ╭────────────────────────────────────────────────────────────────────────────────╮
--- │                         Minimap Button Click Actions                           │
--- ╰────────────────────────────────────────────────────────────────────────────────╯
-L["ShowingFramesSingular"] = Msg("Showing " .. Colors.Yellow .. "%d" .. Colors.Reset .. " hidden loot frame")
-L["ShowingFramesPlural"] = Msg("Showing " .. Colors.Yellow .. "%d" .. Colors.Reset .. " hidden loot frames")
-L["NoHiddenFrames"] = Msg(Colors.Yellow .. "No hidden loot frames to show" .. Colors.Reset)
 
 -- ╭────────────────────────────────────────────────────────────────────────────────╮
 -- │                              Combat Messages                                   │
@@ -191,34 +183,55 @@ L["SidebarHeaderOtherAddons"] = Colors.iNIF .. "Other Addons|r"
 L["Tab1General"] = "General"
 L["SettingsLabel"] = "Settings"
 L["SettingsSavedAutomatically"] = "Changes are saved automatically."
-L["SettingsGeneralSummary"] = "Choose how rolls and alerts appear."
+L["SettingsGeneralSummary"] = "Turn iNIF on and choose what appears on loot rolls."
 L["SettingsQuickLootSummary"] = "Set automatic choices for specific items."
 L["SettingsEnchanterSummary"] = "Manage disenchant rolls and session history."
 L["SettingsAboutSummary"] = "Addon information and debugging."
 L["SettingsCompanionSummary"] = "Information and settings for this addon."
+L["SettingsSidebarSetup"] = "Setup"
+L["SettingsSidebarInterface"] = "Interface"
+L["SettingsSidebarAddon"] = "Addon"
+L["SettingsTabAlerts"] = "Alerts"
+L["SettingsAlertsSummary"] = "Choose when iNIF notifies you or the group."
+L["SettingsChatOutputSummary"] = "Choose which chat windows show iNIF messages."
+L["SettingsSectionLootDisplay"] = "Loot Display"
+L["SettingsSectionNotifications"] = "Notifications"
+L["SettingsSectionChatWindows"] = "Chat Windows"
+L["SettingsSectionCommands"] = "Slash Commands"
+L["SettingsNinjaAnnounceDisabled"] = "Enable Ninja Detection to send these warnings."
+L["SettingsEnchanterUnavailable"] = "Finish the current loot rolls to change Enchanter Mode."
+L["SettingsSearch"] = "Find a setting"
+L["SettingsSearchEmpty"] = "No matching settings"
+L["SettingsSearchMore"] = "Scroll for more results"
+L["SettingsSearchEnter"] = "Enter"
 L["Tab2About"] = "About"
 L["Tab3iWR"] = "iWR Settings"
 L["Tab3iWRPromo"] = "iWillRemember"
 
 -- QuickLoot Tab
 L["Tab2QuickLoot"] = "QuickLoot"
-L["SettingsSectionQuickLoot"] = Colors.iNIF .. "QuickLoot Rules"
-L["QuickLootDesc"] = Colors.Gray .. "Type an item name (e.g., Arcane Tome) and press Need, Greed, Pass, or Toggle to auto-roll when that item drops. Toggle will auto-check the iNIF checkbox instead of instantly rolling. Names must match exactly." .. Colors.Reset
-L["QuickLootItemNamePlaceholder"] = "Enter item name..."
+L["QuickLootAddRule"] = "Add a rule"
+L["QuickLootSavedRules"] = "Saved rules"
+L["QuickLootItemColumn"] = "Item"
+L["QuickLootActionColumn"] = "Action"
+L["QuickLootDesc"] = Colors.Gray .. "Type the exact item name, paste an item link, or drag an item here. Monitor checks the iNIF box and waits for the group." .. Colors.Reset
+L["QuickLootItemNamePlaceholder"] = "Item name or link..."
 L["QuickLootBtnNeed"] = "Need"
 L["QuickLootBtnGreed"] = "Greed"
 L["QuickLootBtnPass"] = "Pass"
-L["QuickLootBtnToggle"] = "Toggle"
-L["QuickLootNoRules"] = Colors.Gray .. "No QuickLoot rules configured." .. Colors.Reset
+L["QuickLootBtnToggle"] = "Monitor"
+L["QuickLootNoRules"] = "No saved rules yet."
 L["QuickLootRemove"] = "X"
+L["QuickLootRemoveRule"] = "Remove rule"
 L["QuickLootAdded"] = "QuickLoot: Added %s (%s)"
 L["QuickLootRemoved"] = "QuickLoot: Removed %s"
 L["QuickLootEmptyName"] = "QuickLoot: Please enter an item name"
+L["QuickLootInvalidItemLink"] = "QuickLoot: Enter a valid item link."
 L["QuickLootAutoRoll"] = "QuickLoot: Auto-rolling %s on %s"
 L["QuickLootActionNeed"] = Colors.Red .. "Need" .. Colors.Reset
 L["QuickLootActionGreed"] = Colors.Green .. "Greed" .. Colors.Reset
 L["QuickLootActionPass"] = Colors.Yellow .. "Pass" .. Colors.Reset
-L["QuickLootActionToggle"] = Colors.iNIF .. "Toggle" .. Colors.Reset
+L["QuickLootActionToggle"] = Colors.iNIF .. "Monitor" .. Colors.Reset
 L["QuickLootAutoToggle"] = "QuickLoot: Auto-toggled checkbox on %s"
 
 -- Error messages
@@ -284,7 +297,8 @@ L["SlashHelpParty"] = Colors.Yellow .. "/inif party" .. Colors.Reset .. " - Togg
 L["SlashHelpRemember"] = Colors.Yellow .. "/inif remember" .. Colors.Reset .. " - Toggle checkbox state memory"
 L["SlashHelpEnchanter"] = Colors.Yellow .. "/inif enchanter" .. Colors.Reset .. " - Toggle Enchanter Mode (Need for disenchant)"
 L["SlashHelpSplit"] = Colors.Yellow .. "/inif split" .. Colors.Reset .. " - Open material split calculator"
-L["SlashHelpLuck"] = Colors.Yellow .. "/inif luck" .. Colors.Reset .. " - Show roll luck tracker"
+L["SlashHelpLuck"] = Colors.Yellow .. "/inif tracker" .. Colors.Reset .. " - Open the Roll Tracker"
+L["SlashHelpWhatsNew"] = Colors.Yellow .. "/inif new, /inif news" .. Colors.Reset .. " - Open What's New"
 L["SlashHelpNinja"] = Colors.Yellow .. "/inif ninja" .. Colors.Reset .. " - Show ninja incidents this session"
 L["SlashHelpQuickLoot"] = Colors.Yellow .. "/inif quickloot" .. Colors.Reset .. " - Open QuickLoot settings tab"
 L["SlashHelpDebug"] = Colors.Yellow .. "/inif debug" .. Colors.Reset .. " - Toggle debug mode"
@@ -372,12 +386,73 @@ L["NinjaIncidentsHeader"] = Colors.Red .. "Ninja Incidents:" .. Colors.Reset
 -- ╰────────────────────────────────────────────────────────────────────────────────╯
 L["SettingsSectionRollTracker"] = Colors.iNIF .. "Roll Tracker"
 L["SettingsRollTracker"] = "Enable Roll Tracker"
-L["SettingsRollTrackerDesc"] = Colors.Gray .. "Track roll wins per player across the session." .. Colors.Reset
-L["RollTrackerShowButton"] = "Show Luck Meter"
-L["RollTrackerTitle"] = "Roll Luck Tracker"
-L["RollTrackerEmpty"] = "No rolls tracked yet this session."
-L["RollTrackerWins"] = "Wins"
-L["RollTrackerRolls"] = "Rolls"
+L["SettingsRollTrackerDesc"] = Colors.Gray .. "Save roll choices and winners for this character's ten most recent dungeon runs." .. Colors.Reset
+L["RollTrackerShowButton"] = "Open Roll Tracker"
+L["RollTrackerTitle"] = "Roll Tracker"
+L["RollTrackerDungeons"] = "Recent Dungeons"
+L["RollTrackerNoDungeons"] = "Dungeon runs appear here as you enter them."
+L["RollTrackerOtherLoot"] = "Other Loot"
+L["RollTrackerThisSession"] = "This session"
+L["RollTrackerInProgress"] = "In progress"
+L["RollTrackerEmpty"] = "No loot rolls recorded yet."
+L["RollTrackerPlayer"] = "Player"
+L["RollTrackerNeed"] = "Need"
+L["RollTrackerGreed"] = "Greed"
+L["RollTrackerPass"] = "Pass"
+L["RollTooltipEmpty"] = "No players have chosen this yet."
+L["RollTooltipIdentical"] = "Player choices are unavailable for this copy."
+L["RollShareButton"] = "Link"
+L["RollShareHint"] = "Choose where to share the item and roll details."
+L["RollShareWinner"] = "%s won %s"
+L["RollShareCounts"] = "Need %d / Greed %d / Pass %d"
+L["RollShareNoItem"] = "No item link is available for this roll."
+L["RollShareNoRoom"] = "This item link is too long to send in chat."
+L["RollReportLink"] = "Link to Chat"
+L["RollReportDestination"] = "Chat channel"
+L["RollReportInstance"] = "Instance"
+L["RollReportSay"] = "Say"
+L["RollReportWhisper"] = "Whisper"
+L["RollReportRecipient"] = "Enter a character name"
+L["RollReportPreview"] = "Report preview"
+L["RollReportSend"] = "Send Report"
+L["RollReportCopy"] = "Select Text"
+L["RollReportCopyHint"] = "Press Ctrl+C to copy the selected report."
+L["RollReportDestinationGone"] = "That channel is no longer available. Choose another."
+L["RollReportSendFailed"] = "Chat stopped the report after %d lines. You can copy the preview to share the remaining lines."
+L["RollReportPlayerLine"] = "Rolls %d / Avg %s / Won %d"
+L["RollReportHighlightLine"] = "High %d / Low %d · 100 ×%d / 1 ×%d"
+L["RollTrackerChoices"] = "Choices"
+L["RollTrackerDice"] = "Rolls"
+L["RollTrackerAverage"] = "Avg. Roll"
+L["RollTrackerWins"] = "Won"
+L["RollTrackerGroupTotal"] = "Group Total"
+L["RollTrackerAllDungeons"] = "All Dungeons"
+L["RollTrackerSavedRuns"] = "%d saved runs"
+L["RollTrackerPlayers"] = "Players"
+L["RollTrackerHighlights"] = "Highlights"
+L["RollTrackerHighest"] = "Highest Roll"
+L["RollTrackerLowest"] = "Lowest Roll"
+L["RollTrackerHundreds"] = "100s Rolled"
+L["RollTrackerOnes"] = "1s Rolled"
+L["RollTrackerTied"] = "%s +%d"
+L["RollTrackerDistribution"] = "Roll Distribution"
+L["RollTrackerNoHighlights"] = "Highlights will appear after the next recorded dice roll."
+L["RollTrackerHighlightCoverage"] = "Highlights cover %d of %d recorded dice rolls."
+L["RollTrackerLootWon"] = "Loot Won"
+L["RollTrackerWinner"] = "Winner"
+L["RollTrackerNoWinners"] = "No winners recorded yet."
+L["WhatsNewOpen"] = "What's New"
+L["WhatsNewTitle"] = "What's New in iNeedIfYouNeed v%s"
+L["WhatsNewIntro"] = "Dungeon Roll Tracker and loot sharing"
+L["WhatsNewTrackerTitle"] = "Dungeon Roll Tracker"
+L["WhatsNewTracker"] = "Review player stats, dice rolls, and winners from your last 10 dungeon runs. Left-click the minimap icon or type /inif tracker to open it."
+L["WhatsNewRollsTitle"] = "Live Loot Rolls"
+L["WhatsNewRolls"] = "Hover Need, Greed, or Pass to see who chose it, with class colors and assigned group roles. Passes now count toward monitored rolls."
+L["WhatsNewShareTitle"] = "Link Loot to Chat"
+L["WhatsNewShare"] = "Choose a chat channel to share loot winners, player stats, or roll highlights. Player reports use one line per player."
+L["WhatsNewSettingsTitle"] = "Searchable Settings"
+L["WhatsNewSettings"] = "Find options with search. Alerts and Chat Output each have their own page."
+L["WhatsNewDismiss"] = "Got It"
 
 -- ╭────────────────────────────────────────────────────────────────────────────────╮
 -- │                        Settings Panel - Roll Count Display                    │

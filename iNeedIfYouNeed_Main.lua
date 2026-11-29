@@ -31,6 +31,12 @@ function iNIF.IsSafeValue(value)
     return not issecretvalue or not issecretvalue(value)
 end
 
+function iNIF.ParseQuickLootItemLink(link)
+    if type(link) ~= "string" or not iNIF.IsSafeValue(link) then return end
+    local text = link:gsub("^|c%x%x%x%x%x%x%x%x", ""):gsub("^|cn[%w_]+:", ""):gsub("|r$", "")
+    return text:match("^|H(item:%d+[:%d%-]*)|h%[([^|%c]+)%]|h$")
+end
+
 -- Forever uses "Firstname Lastname" for unit names, while chat and addon
 -- messages may serialize the same name as "Firstname-Lastname".
 function iNIF.CleanPlayerName(name)
@@ -45,6 +51,7 @@ function iNIF.CleanPlayerName(name)
         :match("^%s*(.-)%s*$") or ""
 
     name = name:match("^%[(.-)%]$") or name
+    name = name:gsub("%s*%(%*%)$", ""):gsub("%-Forever$", "")
     if not name:find(" ", 1, true) then
         local firstName, lastName = name:match("^([^%-]+)%-([^%-]+)$")
         if firstName and lastName then
@@ -67,10 +74,37 @@ function iNIF.PlayerNamesMatch(firstName, secondName)
 end
 
 function iNIF.GetUnitPlayerName(unit)
-    return iNIF.CleanPlayerName(UnitName(unit))
+    local first, second = UnitName(unit)
+    local name = iNIF.CleanPlayerName(first)
+    if not name or name:find(" ", 1, true) then return name end
+
+    local surname = iNIF.CleanPlayerName(second)
+    if surname and surname ~= "Forever" then return name .. " " .. surname end
+    if type(GetUnitName) == "function" then
+        local ok, value = pcall(GetUnitName, unit, true)
+        local fullName = ok and iNIF.CleanPlayerName(value)
+        local fullFirst = fullName and fullName:match("^(%S+) %S")
+        if fullFirst and fullFirst:lower() == name:lower() then return fullName end
+    end
+    return name
 end
 
-function iNIF.RefreshGroupRoster()
+local roleAtlases = {
+    TANK = "groupfinder-icon-role-micro-tank",
+    HEALER = "groupfinder-icon-role-micro-heal",
+    DAMAGER = "groupfinder-icon-role-micro-dps",
+}
+
+local function ReadGroupRole(role)
+    if iNIF.IsSafeValue(role) and type(role) == "string" and (role == "NONE" or roleAtlases[role]) then
+        return role
+    end
+end
+
+function iNIF.RefreshGroupRoster(changedName, changedRole)
+    local previous = iNIF.groupRoster or {}
+    local changedKey = iNIF.GetPlayerKey(changedName)
+    local eventRole = ReadGroupRole(changedRole)
     local roster = {}
     local function AddUnit(unit)
         if not UnitExists(unit) then return end
@@ -78,13 +112,20 @@ function iNIF.RefreshGroupRoster()
         local key = iNIF.GetPlayerKey(name)
         if not key then return end
         local _, class = UnitClass(unit)
+        local role = key == changedKey and eventRole
+        if not role and UnitGroupRolesAssigned then role = ReadGroupRole(UnitGroupRolesAssigned(unit)) end
         local guid = UnitGUID(unit)
         if not iNIF.IsSafeValue(class) then class = nil end
         if not iNIF.IsSafeValue(guid) then guid = nil end
+        local prior = previous[key]
+        if not role and prior and (not guid or not prior.guid or guid == prior.guid) then
+            role = prior.role
+        end
         roster[key] = {
             name = name,
             guid = guid,
             class = class,
+            role = role,
             unit = unit,
         }
     end
@@ -104,6 +145,25 @@ function iNIF.GetGroupMember(name)
     if not key then return nil end
     local roster = iNIF.groupRoster or iNIF.RefreshGroupRoster()
     return roster[key]
+end
+
+function iNIF.FormatRollPlayerName(name, player)
+    if not player then return name end
+    local color = RAID_CLASS_COLORS and RAID_CLASS_COLORS[player.class]
+    if color then
+        if color.WrapTextInColorCode then
+            name = color:WrapTextInColorCode(name)
+        elseif color.colorStr then
+            name = "|c" .. color.colorStr .. name .. "|r"
+        end
+    end
+    local atlas = roleAtlases[player.role]
+    if atlas then
+        local icon = CreateAtlasMarkup and (not C_Texture or not C_Texture.GetAtlasInfo
+            or C_Texture.GetAtlasInfo(atlas)) and CreateAtlasMarkup(atlas, 14, 14)
+        name = (icon or _G[player.role] or player.role) .. " " .. name
+    end
+    return name
 end
 
 -- ╭────────────────────────────────────────────────────────────────────────────────╮
@@ -154,6 +214,8 @@ function iNIF.InitializeDatabases()
     -- Per-character saved variables
     if not iNIFCharDB then iNIFCharDB = {} end
     if not iNIFCharDB.quickLoot then iNIFCharDB.quickLoot = {} end
+    if not iNIFCharDB.quickLootLinks then iNIFCharDB.quickLootLinks = {} end
+    if not iNIFCharDB.dungeonRolls then iNIFCharDB.dungeonRolls = {} end
 end
 
 -- ╭────────────────────────────────────────────────────────────────────────────────╮
@@ -188,11 +250,11 @@ iNIF.enchanterMatTotals = {} -- { ["matName"] = {link=..., count=N}, ... }
 -- Ninja detection (session-only)
 iNIF.ninjaIncidents = {} -- { ["PlayerName"] = {count=N, incidents={{itemLink,armorType,timestamp},...}} }
 
--- Roll fairness tracker (session-only)
+-- Rolls outside dungeons are kept for the current session.
 iNIF.rollTracker = {
-    players = {}, -- { ["Name"] = {wins=0, rolls=0, needWins=0, greedWins=0} }
+    players = {},
     totalRolls = 0,
-    history = {}, -- { {itemLink, winner, rollType, timestamp}, ... }
+    history = {},
 }
 iNIF.recentlyCompletedRolls = {} -- { {itemLink, participants={}, endTime}, ... }
 
@@ -216,9 +278,13 @@ combatEventFrame:SetScript("OnEvent", function(_, event)
         if menuPanel and menuPanel:IsShown() then
             menuPanel:Hide()
         end
+        if iNIF.WhatsNewFrame and iNIF.WhatsNewFrame:IsShown() then
+            iNIF.WhatsNewFrame:Hide()
+        end
 
     elseif event == "PLAYER_REGEN_ENABLED" then
         iNIF.InCombat = false
+        if iNIF.MaybeShowWhatsNew then iNIF.MaybeShowWhatsNew() end
     end
 end)
 

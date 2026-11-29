@@ -9,7 +9,6 @@
 
 local addonName, iNIF = ...
 local L = iNIF.L or {}  -- Load localization table with fallback
-local print = function(...) iNIF.PrintToChat(...) end
 
 -- Local aliases
 local Colors = iNIF.Colors
@@ -19,6 +18,22 @@ local Print = function(...) return iNIF.Print(...) end
 local HasActiveRolls = function(...) return iNIF.HasActiveRolls(...) end
 local UpdateAllCheckboxes = iNIF.UpdateAllCheckboxes
 local BACKDROP_TEMPLATE = "BackdropTemplate"
+
+function iNIF.CloseOtherAddonMenus()
+    local iWR = _G.iWR
+    local windows = {
+        _G.iRCSettingsFrame, _G.iRCMainFrame, _G.iRCConnectionFrame,
+        _G.iSTSettingsFrame, _G.iSTQuickMacroFrame,
+        iWR and iWR.SettingsFrame, _G.iWRDatabaseFrame,
+    }
+    for _, window in pairs(windows) do
+        if window:IsShown() then window:Hide() end
+    end
+    if iWR and iWR.HideNoteEditorForAddonMenu then
+        iWR:HideNoteEditorForAddonMenu()
+    end
+end
+
 local CHECKBOX_TEMPLATE = InterfaceOptionsCheckButtonTemplate and "InterfaceOptionsCheckButtonTemplate" or "UICheckButtonTemplate"
 local ORANGE = { 1, 0.59, 0.09 }
 local PANEL_BACKDROP = {
@@ -41,18 +56,25 @@ local function StyleSettingsButton(button)
         button:SetFontString(text)
     end
     button:SetBackdrop(PANEL_BACKDROP)
-    button:SetBackdropColor(0.035, 0.030, 0.022, 0.99)
-    button:SetBackdropBorderColor(0.42, 0.32, 0.15, 1)
     button:SetNormalFontObject(GameFontNormal)
     button:SetHighlightFontObject(GameFontHighlight)
-    button:SetScript("OnEnter", function(self)
-        self:SetBackdropColor(ORANGE[1], ORANGE[2], ORANGE[3], 0.15)
-        self:SetBackdropBorderColor(ORANGE[1], ORANGE[2], ORANGE[3], 1)
-    end)
-    button:SetScript("OnLeave", function(self)
-        self:SetBackdropColor(0.035, 0.030, 0.022, 0.99)
-        self:SetBackdropBorderColor(0.42, 0.32, 0.15, 1)
-    end)
+    local function Refresh(self)
+        local enabled = self:IsEnabled()
+        if enabled and self.settingsPressed then self:SetBackdropColor(0.09, 0.065, 0.025, 1)
+        elseif enabled and self.settingsHovered then self:SetBackdropColor(0.14, 0.10, 0.04, 1)
+        else self:SetBackdropColor(0.035, 0.030, 0.022, 1) end
+        if enabled and self.settingsHovered then self:SetBackdropBorderColor(0.78, 0.53, 0.18, 1)
+        else self:SetBackdropBorderColor(0.52, 0.38, 0.17, 1) end
+        self:SetAlpha(enabled and 1 or 0.45)
+    end
+    button:SetScript("OnEnter", function(self) self.settingsHovered = true; Refresh(self) end)
+    button:SetScript("OnLeave", function(self) self.settingsHovered, self.settingsPressed = false, false; Refresh(self) end)
+    button:SetScript("OnMouseDown", function(self) self.settingsPressed = true; Refresh(self) end)
+    button:SetScript("OnMouseUp", function(self) self.settingsPressed = false; Refresh(self) end)
+    button:SetScript("OnDisable", function(self) self.settingsPressed = false; Refresh(self) end)
+    button:SetScript("OnEnable", Refresh)
+    button:GetFontString():SetTextColor(unpack(ORANGE))
+    Refresh(button)
 end
 
 local function StyleSettingsCheckbox(cb)
@@ -83,8 +105,20 @@ local function StyleSettingsScroll(scrollFrame)
     for _, texture in ipairs({ bar:GetRegions() }) do
         if texture.IsObjectType and texture:IsObjectType("Texture") then texture:SetAlpha(0) end
     end
-    if bar.ScrollUpButton then bar.ScrollUpButton:Hide() end
-    if bar.ScrollDownButton then bar.ScrollDownButton:Hide() end
+    local hidden = {}
+    local function HideArrow(button)
+        if not button or hidden[button] or not button:IsObjectType("Button") then return end
+        hidden[button] = true
+        button:SetAlpha(0)
+        button:EnableMouse(false)
+        button:Hide()
+        button:HookScript("OnShow", function(self) self:Hide() end)
+    end
+    HideArrow(bar.ScrollUpButton)
+    HideArrow(bar.ScrollDownButton)
+    for _, owner in ipairs({ bar, scrollFrame }) do
+        for _, child in ipairs({ owner:GetChildren() }) do HideArrow(child) end
+    end
     bar:ClearAllPoints()
     bar:SetPoint("TOPLEFT", scrollFrame, "TOPRIGHT", 6, -3)
     bar:SetPoint("BOTTOMLEFT", scrollFrame, "BOTTOMRIGHT", 6, 3)
@@ -97,17 +131,22 @@ local function StyleSettingsScroll(scrollFrame)
     bar:GetThumbTexture():SetVertexColor(0.72, 0.48, 0.17, 1)
 end
 
+iNIF.SettingsStyle = { Surface = StyleSettingsSurface, Button = StyleSettingsButton, Scroll = StyleSettingsScroll }
+
 -- ╭────────────────────────────────────────────────────────────────────────────────╮
 -- │                            Helper Functions                                    │
 -- ╰────────────────────────────────────────────────────────────────────────────────╯
 
 -- Helper: Create section header
 local function CreateSectionHeader(parent, text, yOffset)
+    parent.settingsSection = text
+    if parent.IndexSetting then parent:IndexSetting(text, yOffset) end
     local header = CreateFrame("Frame", nil, parent, BACKDROP_TEMPLATE)
     header:SetHeight(24)
     header:SetPoint("TOPLEFT", parent, "TOPLEFT", 10, yOffset)
     header:SetPoint("TOPRIGHT", parent, "TOPRIGHT", -10, yOffset)
-    StyleSettingsSurface(header, true)
+    header:SetBackdrop({ bgFile = PANEL_BACKDROP.bgFile })
+    header:SetBackdropColor(0.11, 0.08, 0.035, 0.6)
 
     local accent = header:CreateTexture(nil, "ARTWORK")
     accent:SetHeight(1)
@@ -120,11 +159,12 @@ local function CreateSectionHeader(parent, text, yOffset)
     label:SetText(text)
     label:SetTextColor(ORANGE[1], 0.75, 0.20)
 
-    return header, yOffset - 28
+    return header, yOffset - 34
 end
 
 -- Helper: Create checkbox
 local function CreateSettingsCheckbox(parent, label, descText, yOffset, settingKey)
+    if parent.IndexSetting then parent:IndexSetting(label, yOffset, descText) end
     local cb = CreateFrame("CheckButton", nil, parent, CHECKBOX_TEMPLATE)
     cb:SetPoint("TOPLEFT", parent, "TOPLEFT", 20, yOffset)
     if not cb.Text then
@@ -135,6 +175,9 @@ local function CreateSettingsCheckbox(parent, label, descText, yOffset, settingK
     cb.Text:SetFontObject(GameFontHighlight)
     cb.Text:SetTextColor(0.96, 0.90, 0.78)
     StyleSettingsCheckbox(cb)
+    cb.Text:SetPoint("RIGHT", parent, "RIGHT", -20, 0)
+    cb.Text:SetJustifyH("LEFT")
+    cb.Text:SetWordWrap(false)
     cb:SetChecked(iNIFDB[settingKey])
 
     -- Register this checkbox for live updates
@@ -153,31 +196,509 @@ local function CreateSettingsCheckbox(parent, label, descText, yOffset, settingK
         UpdateAllCheckboxes(settingKey, checked)
     end)
 
-    local nextY = yOffset - 22
+    local desc
+    local nextY = yOffset - 30
     if descText and descText ~= "" then
-        local desc = parent:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
-        desc:SetPoint("TOPLEFT", parent, "TOPLEFT", 48, nextY)
-        desc:SetWidth(480)
+        desc = parent:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
+        desc:SetPoint("TOPLEFT", parent, "TOPLEFT", 52, nextY)
+        desc:SetWidth(parent:GetWidth() - 72)
         desc:SetJustifyH("LEFT")
+        desc:SetWordWrap(true)
         desc:SetText(descText)
-        local height = desc:GetStringHeight()
-        if height < 12 then height = 12 end
-        nextY = nextY - height - 6
+        nextY = nextY - math.max(12, desc:GetStringHeight()) - 8
+    end
+    function cb:SetControlEnabled(enabled)
+        if self:IsEnabled() == enabled then return end
+        self:SetEnabled(enabled)
+        self:SetAlpha(enabled and 1 or 0.4)
+        if desc then desc:SetAlpha(enabled and 1 or 0.4) end
     end
 
     return cb, nextY
+end
+
+local function CreateDisabledCheckboxTip(checkbox, reason)
+    local parent = checkbox:GetParent()
+    local hover = CreateFrame("Frame", nil, parent)
+    hover:SetPoint("TOPLEFT", checkbox, "TOPLEFT")
+    hover:SetPoint("RIGHT", parent, "RIGHT", -20, 0)
+    hover:SetHeight(24)
+    hover:SetFrameLevel(checkbox:GetFrameLevel() + 1)
+    hover:EnableMouse(true)
+    hover:EnableMouseWheel(false)
+    hover:SetScript("OnEnter", function(self)
+        GameTooltip:SetOwner(self, "ANCHOR_CURSOR")
+        GameTooltip:SetText(reason)
+        GameTooltip:Show()
+    end)
+    local function HideTooltip(self)
+        if GameTooltip:IsOwned(self) then GameTooltip:Hide() end
+    end
+    hover:SetScript("OnLeave", HideTooltip)
+    hover:SetScript("OnHide", HideTooltip)
+    hover:Hide()
+    return hover
 end
 
 -- Helper: Create info text
 local function CreateInfoText(parent, text, yOffset, fontObj)
     local fs = parent:CreateFontString(nil, "OVERLAY", fontObj or "GameFontHighlight")
     fs:SetPoint("TOPLEFT", parent, "TOPLEFT", 25, yOffset)
-    fs:SetWidth(500)
+    local width = parent:GetWidth()
+    fs:SetWidth((width > 50 and width or parent:GetParent():GetWidth()) - 50)
     fs:SetJustifyH("LEFT")
+    fs:SetWordWrap(true)
     fs:SetText(text)
     local height = fs:GetStringHeight()
     if height < 14 then height = 14 end
     return fs, yOffset - height - 4
+end
+
+local function SettingsText(value)
+    return (value or ""):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")
+end
+
+local function CreateSettingsSearch(settingsFrame, closeButton, entries, selectResult)
+    local search = CreateFrame("EditBox", nil, settingsFrame, BACKDROP_TEMPLATE)
+    search:SetSize(290, 26)
+    search:SetPoint("RIGHT", closeButton, "LEFT", -8, 0)
+    StyleSettingsSurface(search)
+    search:SetFontObject(ChatFontNormal)
+    search:SetTextInsets(8, 8, 0, 0)
+    search:SetAutoFocus(false)
+    search:SetMaxLetters(80)
+    local hint = search:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
+    hint:SetPoint("LEFT", search, "LEFT", 8, 0)
+    hint:SetText(L["SettingsSearch"])
+
+    local results = CreateFrame("Frame", nil, settingsFrame, BACKDROP_TEMPLATE)
+    results:SetPoint("TOPLEFT", search, "BOTTOMLEFT", 0, -4)
+    results:SetPoint("TOPRIGHT", closeButton, "BOTTOMRIGHT", 0, -4)
+    results:SetFrameStrata("DIALOG")
+    results:SetClampedToScreen(true)
+    results:EnableMouse(true)
+    results:EnableMouseWheel(true)
+    StyleSettingsSurface(results)
+    results:SetBackdropColor(0.054, 0.045, 0.034, 1)
+    results:Hide()
+
+    local empty = results:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    empty:SetPoint("TOPLEFT", results, "TOPLEFT", 16, -15)
+    empty:SetText(L["SettingsSearchEmpty"])
+    local more = results:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
+    more:SetPoint("BOTTOMLEFT", results, "BOTTOMLEFT", 16, 7)
+    more:SetText(L["SettingsSearchMore"])
+    local rows, matches, first = {}, {}, 1
+    local rowHeight, maxRows = 36, 7
+    for index = 1, maxRows do
+        local row = CreateFrame("Button", nil, results)
+        local top = -6 - (index - 1) * rowHeight
+        row:SetPoint("TOPLEFT", results, "TOPLEFT", 6, top)
+        row:SetPoint("TOPRIGHT", results, "TOPRIGHT", -6, top)
+        row:SetHeight(rowHeight)
+        row:SetScript("OnClick", function(self) selectResult(self.entry) end)
+
+        local hover = row:CreateTexture(nil, "HIGHLIGHT")
+        hover:SetAllPoints(row)
+        hover:SetColorTexture(1, 0.66, 0.24, 0.11)
+        local rule = row:CreateTexture(nil, "BORDER")
+        rule:SetPoint("BOTTOMLEFT", row, "BOTTOMLEFT", 10, 0)
+        rule:SetPoint("BOTTOMRIGHT", row, "BOTTOMRIGHT", -10, 0)
+        rule:SetHeight(1)
+        rule:SetColorTexture(0.34, 0.27, 0.17, 0.5)
+
+        row.label = row:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+        row.label:SetPoint("TOPLEFT", row, "TOPLEFT", 10, -5)
+        row.label:SetJustifyH("LEFT")
+        row.label:SetWordWrap(false)
+        row.label:SetTextColor(0.98, 0.93, 0.84)
+        if index == 1 then
+            local enter = row:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+            enter:SetPoint("TOPRIGHT", row, "TOPRIGHT", -10, -5)
+            enter:SetText(L["SettingsSearchEnter"])
+            enter:SetTextColor(0.79, 0.64, 0.42)
+            row.label:SetPoint("TOPRIGHT", enter, "TOPLEFT", -8, 0)
+        else
+            row.label:SetPoint("TOPRIGHT", row, "TOPRIGHT", -10, -5)
+        end
+        row.path = row:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+        row.path:SetPoint("BOTTOMLEFT", row, "BOTTOMLEFT", 10, 5)
+        row.path:SetPoint("BOTTOMRIGHT", row, "BOTTOMRIGHT", -10, 5)
+        row.path:SetJustifyH("LEFT")
+        row.path:SetWordWrap(false)
+        row.path:SetTextColor(0.69, 0.62, 0.52)
+        rows[index] = row
+    end
+
+    local function RefreshResults()
+        local overflow = #matches > maxRows
+        for index, row in ipairs(rows) do
+            local entry = matches[first + index - 1]
+            row.entry = entry
+            row:SetShown(entry ~= nil)
+            if entry then
+                row.label:SetText(entry.label)
+                row.path:SetText(entry.path)
+            end
+        end
+        empty:SetShown(#matches == 0)
+        more:SetShown(overflow)
+        results:SetHeight(12 + rowHeight * math.max(1, math.min(maxRows, #matches)) + (overflow and 18 or 0))
+    end
+    local function CloseSearch()
+        search:ClearFocus()
+        search:SetText("")
+        results:Hide()
+    end
+    search:SetScript("OnEscapePressed", CloseSearch)
+    search:SetScript("OnEnterPressed", function()
+        if matches[first] then selectResult(matches[first]) end
+    end)
+    search:SetScript("OnTextChanged", function(self)
+        local query = self:GetText():lower():match("^%s*(.-)%s*$")
+        hint:SetShown(query == "")
+        matches, first = {}, 1
+        if query == "" then results:Hide(); return end
+        local labelMatches, keywordMatches = {}, {}
+        for _, entry in ipairs(entries) do
+            local matched = true
+            for word in query:gmatch("%S+") do
+                if not entry.searchText:find(word, 1, true) then matched = false; break end
+            end
+            if matched then
+                local list = entry.label:lower():find(query, 1, true) and labelMatches or keywordMatches
+                list[#list + 1] = entry
+            end
+        end
+        matches = labelMatches
+        for _, entry in ipairs(keywordMatches) do matches[#matches + 1] = entry end
+        RefreshResults()
+        results:Show()
+    end)
+    results:SetScript("OnMouseWheel", function(_, delta)
+        first = math.max(1, math.min(first - delta, #matches - maxRows + 1))
+        RefreshResults()
+    end)
+    settingsFrame:HookScript("OnHide", CloseSearch)
+    return CloseSearch
+end
+
+local function BuildQuickLootPage(page, contentWidth)
+    local actions = {
+        [1] = { label = L["QuickLootBtnNeed"], message = L["QuickLootActionNeed"], color = { 1, 0.56, 0.50 } },
+        [2] = { label = L["QuickLootBtnGreed"], message = L["QuickLootActionGreed"], color = { 0.66, 0.86, 0.51 } },
+        [0] = { label = L["QuickLootBtnPass"], message = L["QuickLootActionPass"], color = { 0.94, 0.80, 0.54 } },
+        [3] = { label = L["QuickLootBtnToggle"], message = L["QuickLootActionToggle"], color = { 0.62, 0.80, 0.91 } },
+    }
+    local actionOrder = { 1, 2, 0, 3 }
+    local boardWidth = contentWidth - 40
+    local getItemInfo = C_Item and C_Item.GetItemInfo or GetItemInfo
+    local checkedItemNames = {}
+    local RefreshQuickLootList
+
+    -- Name-only rules query the item cache on inspection, at most once per session.
+    local function ResolveRuleLink(itemName)
+        local link = iNIFCharDB.quickLootLinks[itemName]
+        if link or not getItemInfo or checkedItemNames[itemName] then return link end
+        checkedItemNames[itemName] = true
+        local knownName, knownLink = getItemInfo(itemName)
+        if iNIF.IsSafeValue(knownName) and knownName == itemName and iNIF.ParseQuickLootItemLink(knownLink) then
+            iNIFCharDB.quickLootLinks[itemName] = knownLink
+            return knownLink
+        end
+    end
+
+    local function CreateActionButtons(parent, width, chooseAction)
+        local gap = 6
+        local buttonWidth = (width - gap * (#actionOrder - 1)) / #actionOrder
+        local buttons = {}
+        for index, id in ipairs(actionOrder) do
+            local action = actions[id]
+            local button = CreateFrame("Button", nil, parent, BACKDROP_TEMPLATE)
+            button:SetSize(buttonWidth, 26)
+            button:SetPoint("TOPLEFT", parent, "TOPLEFT", (index - 1) * (buttonWidth + gap), 0)
+            StyleSettingsButton(button)
+            button:SetText(action.label)
+            button:GetFontString():SetTextColor(unpack(action.color))
+            button:SetScript("OnClick", function() chooseAction(id) end)
+            buttons[id] = button
+        end
+        return buttons
+    end
+
+    local _, y = CreateSectionHeader(page, L["QuickLootAddRule"], -10)
+    page:IndexSetting(L["QuickLootItemNamePlaceholder"], y, L["QuickLootDesc"])
+
+    local itemInput = CreateFrame("EditBox", nil, page, BACKDROP_TEMPLATE)
+    itemInput:SetSize(boardWidth, 30)
+    itemInput:SetPoint("TOPLEFT", page, "TOPLEFT", 20, y)
+    StyleSettingsSurface(itemInput)
+    itemInput:SetTextInsets(10, 10, 0, 0)
+    itemInput:SetAutoFocus(false)
+    itemInput:SetFontObject(GameFontHighlight)
+    itemInput:SetMaxLetters(512)
+
+    local placeholder = itemInput:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
+    placeholder:SetPoint("LEFT", itemInput, "LEFT", 10, 0)
+    placeholder:SetText(L["QuickLootItemNamePlaceholder"])
+    itemInput:SetScript("OnTextChanged", function(self) placeholder:SetShown(self:GetText() == "") end)
+    itemInput:SetScript("OnEscapePressed", function(self) self:ClearFocus() end)
+    itemInput:SetScript("OnHide", function(self) self:ClearFocus() end)
+    itemInput:SetScript("OnReceiveDrag", function(self)
+        local kind, _, link = GetCursorInfo()
+        if iNIF.IsSafeValue(kind) and kind == "item" and iNIF.ParseQuickLootItemLink(link) then
+            self:SetText(link)
+            ClearCursor()
+        end
+    end)
+
+    local expandedItem
+    local function AddRule(id)
+        local text = strtrim(itemInput:GetText() or "")
+        if text == "" then
+            Print(L["QuickLootEmptyName"])
+            return
+        end
+        local _, linkedName = iNIF.ParseQuickLootItemLink(text)
+        if not linkedName and text:find("|", 1, true) then
+            Print(L["QuickLootInvalidItemLink"])
+            return
+        end
+        local itemName = linkedName or text
+        if linkedName then
+            local localName = getItemInfo and getItemInfo(text)
+            if iNIF.IsSafeValue(localName) and type(localName) == "string" and localName ~= "" then
+                itemName = localName
+            end
+            iNIFCharDB.quickLootLinks[itemName] = text
+        end
+        iNIFCharDB.quickLoot[itemName] = id
+        Print(string.format(L["QuickLootAdded"], itemName, actions[id].message))
+        itemInput:SetText("")
+        itemInput:ClearFocus()
+        expandedItem = nil
+        RefreshQuickLootList()
+    end
+
+    local addActions = CreateFrame("Frame", nil, page)
+    addActions:SetSize(boardWidth, 26)
+    addActions:SetPoint("TOPLEFT", itemInput, "BOTTOMLEFT", 0, -7)
+    CreateActionButtons(addActions, boardWidth, AddRule)
+    itemInput:SetScript("OnEnterPressed", function() AddRule(2) end)
+
+    _, y = CreateInfoText(page, L["QuickLootDesc"], y - 72, "GameFontHighlightSmall")
+    local savedHeader
+    savedHeader, y = CreateSectionHeader(page, L["QuickLootSavedRules"], y - 10)
+
+    local count = savedHeader:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    count:SetPoint("RIGHT", savedHeader, "RIGHT", -10, 0)
+    count:SetTextColor(0.88, 0.77, 0.58)
+
+    local list = CreateFrame("Frame", nil, page, BACKDROP_TEMPLATE)
+    list:SetSize(boardWidth, 252)
+    list:SetPoint("TOPLEFT", page, "TOPLEFT", 20, y)
+    StyleSettingsSurface(list)
+
+    local itemColumn = list:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    itemColumn:SetPoint("TOPLEFT", list, "TOPLEFT", 12, -10)
+    itemColumn:SetText(L["QuickLootItemColumn"])
+    itemColumn:SetTextColor(0.78, 0.68, 0.52)
+
+    local actionColumn = list:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    actionColumn:SetPoint("TOP", list, "TOPRIGHT", -114, -10)
+    actionColumn:SetText(L["QuickLootActionColumn"])
+    actionColumn:SetTextColor(0.78, 0.68, 0.52)
+
+    local divider = list:CreateTexture(nil, "ARTWORK")
+    divider:SetPoint("TOPLEFT", list, "TOPLEFT", 1, -28)
+    divider:SetPoint("TOPRIGHT", list, "TOPRIGHT", -1, -28)
+    divider:SetHeight(1)
+    divider:SetColorTexture(0.32, 0.25, 0.14, 1)
+
+    local scroll = CreateFrame("ScrollFrame", nil, list, "UIPanelScrollFrameTemplate")
+    scroll:SetPoint("TOPLEFT", list, "TOPLEFT", 1, -29)
+    scroll:SetPoint("BOTTOMRIGHT", list, "BOTTOMRIGHT", -21, 1)
+    StyleSettingsScroll(scroll)
+
+    local rowsWidth = boardWidth - 22
+    local rowHeight, editHeight = 36, 38
+    local listContent = CreateFrame("Frame", nil, scroll)
+    listContent:SetSize(rowsWidth, 1)
+    scroll:SetScrollChild(listContent)
+
+    local empty = list:CreateFontString(nil, "OVERLAY", "GameFontDisable")
+    empty:SetPoint("CENTER", list, "CENTER", 0, -14)
+    empty:SetText(L["QuickLootNoRules"])
+
+    local editActions = CreateFrame("Frame", nil, listContent)
+    editActions:SetSize(rowsWidth - 24, 26)
+    editActions:Hide()
+    local editButtons = CreateActionButtons(editActions, rowsWidth - 24, function(id)
+        if not expandedItem or iNIFCharDB.quickLoot[expandedItem] == nil then return end
+        iNIFCharDB.quickLoot[expandedItem] = id
+        expandedItem = nil
+        RefreshQuickLootList()
+    end)
+
+    local rows = {}
+    local function HideItemTooltip(button)
+        if GameTooltip:IsOwned(button) then GameTooltip:Hide() end
+    end
+
+    local function SetRuleItemLink(row, link)
+        local button = row.itemButton
+        if button.itemLink ~= link then
+            HideItemTooltip(button)
+            button.itemLink = link
+            button.itemPayload = iNIF.ParseQuickLootItemLink(link)
+        end
+        row.nameText:SetText(button.itemPayload and link or row.itemName)
+    end
+
+    local function CreateRuleRow()
+        local row = CreateFrame("Frame", nil, listContent)
+        row:SetSize(rowsWidth, rowHeight)
+
+        local shade = row:CreateTexture(nil, "BACKGROUND")
+        shade:SetAllPoints(row)
+        shade:SetColorTexture(1, 0.80, 0.48, 0.045)
+        row.shade = shade
+
+        local line = row:CreateTexture(nil, "ARTWORK")
+        line:SetPoint("BOTTOMLEFT", row, "BOTTOMLEFT", 10, 0)
+        line:SetPoint("BOTTOMRIGHT", row, "BOTTOMRIGHT", -10, 0)
+        line:SetHeight(1)
+        line:SetColorTexture(0.32, 0.25, 0.14, 0.50)
+
+        local remove = CreateFrame("Button", nil, row, BACKDROP_TEMPLATE)
+        remove:SetSize(24, 24)
+        remove:SetPoint("RIGHT", row, "RIGHT", -4, 0)
+        StyleSettingsButton(remove)
+        remove:SetText(L["QuickLootRemove"])
+        remove:GetFontString():SetTextColor(0.87, 0.65, 0.49)
+        remove:HookScript("OnEnter", function(self)
+            GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+            GameTooltip:SetText(L["QuickLootRemoveRule"])
+            GameTooltip:Show()
+        end)
+        remove:HookScript("OnLeave", function(self)
+            if GameTooltip:IsOwned(self) then GameTooltip:Hide() end
+        end)
+        remove:SetScript("OnClick", function(self)
+            if GameTooltip:IsOwned(self) then GameTooltip:Hide() end
+            local itemName = row.itemName
+            iNIFCharDB.quickLoot[itemName] = nil
+            iNIFCharDB.quickLootLinks[itemName] = nil
+            Print(string.format(L["QuickLootRemoved"], itemName))
+            RefreshQuickLootList()
+        end)
+
+        local actionButton = CreateFrame("Button", nil, row, BACKDROP_TEMPLATE)
+        actionButton:SetSize(118, 24)
+        actionButton:SetPoint("RIGHT", remove, "LEFT", -6, 0)
+        StyleSettingsButton(actionButton)
+        actionButton:GetFontString():SetPoint("CENTER", actionButton, "CENTER", -7, 0)
+        local arrow = actionButton:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+        arrow:SetPoint("RIGHT", actionButton, "RIGHT", -8, 0)
+        arrow:SetTextColor(0.82, 0.66, 0.37)
+        actionButton:SetScript("OnClick", function()
+            if expandedItem == row.itemName then expandedItem = nil
+            else expandedItem = row.itemName end
+            RefreshQuickLootList()
+        end)
+        row.actionButton, row.arrow = actionButton, arrow
+
+        local itemButton = CreateFrame("Button", nil, row)
+        itemButton:SetPoint("TOPLEFT", row, "TOPLEFT", 11, 0)
+        itemButton:SetPoint("BOTTOMRIGHT", actionButton, "LEFT", -10, -rowHeight / 2)
+        itemButton:SetScript("OnEnter", function(self)
+            if not self.itemPayload then SetRuleItemLink(row, ResolveRuleLink(row.itemName)) end
+            if not self.itemPayload then return end
+            GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+            GameTooltip:SetHyperlink(self.itemPayload)
+            GameTooltip:Show()
+        end)
+        itemButton:SetScript("OnLeave", HideItemTooltip)
+        itemButton:SetScript("OnHide", HideItemTooltip)
+        itemButton:SetScript("OnClick", function(self, button)
+            if not self.itemPayload then SetRuleItemLink(row, ResolveRuleLink(row.itemName)) end
+            if self.itemPayload then SetItemRef(self.itemPayload, self.itemLink, button, DEFAULT_CHAT_FRAME) end
+        end)
+        row.itemButton = itemButton
+
+        local name = row:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+        name:SetPoint("LEFT", itemButton, "LEFT")
+        name:SetPoint("RIGHT", itemButton, "RIGHT")
+        name:SetJustifyH("LEFT")
+        name:SetWordWrap(false)
+        row.nameText = name
+        return row
+    end
+
+    RefreshQuickLootList = function()
+        if not iNIFCharDB.quickLoot then iNIFCharDB.quickLoot = {} end
+        local names = {}
+        for itemName in pairs(iNIFCharDB.quickLoot) do
+            names[#names + 1] = itemName
+        end
+        table.sort(names)
+        count:SetText(tostring(#names))
+        empty:SetShown(#names == 0)
+
+        local offset, editBottom = 0, nil
+        for index, itemName in ipairs(names) do
+            local row = rows[index]
+            if not row then
+                row = CreateRuleRow()
+                rows[index] = row
+            end
+            local action = actions[iNIFCharDB.quickLoot[itemName]] or actions[0]
+            local expanded = itemName == expandedItem
+            row.itemName = itemName
+            row:SetPoint("TOPLEFT", listContent, "TOPLEFT", 0, -offset)
+            SetRuleItemLink(row, iNIFCharDB.quickLootLinks[itemName])
+            row.actionButton:SetText(action.label)
+            row.actionButton:GetFontString():SetTextColor(unpack(action.color))
+            row.arrow:SetText(expanded and "^" or "v")
+            row.shade:SetShown(expanded or index % 2 == 0)
+            row:Show()
+            offset = offset + rowHeight
+
+            if expanded then
+                editActions:SetPoint("TOPLEFT", listContent, "TOPLEFT", 12, -offset - 4)
+                for id, button in pairs(editButtons) do
+                    button:SetEnabled(id ~= iNIFCharDB.quickLoot[itemName])
+                end
+                offset = offset + editHeight
+                editBottom = offset
+            end
+        end
+        for index = #names + 1, #rows do
+            rows[index]:Hide()
+        end
+
+        if not editBottom then expandedItem = nil end
+        editActions:SetShown(editBottom ~= nil)
+        listContent:SetHeight(math.max(1, offset))
+        scroll:UpdateScrollChildRect()
+        local viewportHeight = scroll:GetHeight()
+        local scrollOffset = math.min(scroll:GetVerticalScroll(), math.max(0, offset - viewportHeight))
+        if editBottom then
+            local editTop = editBottom - rowHeight - editHeight
+            scrollOffset = math.min(editTop, math.max(scrollOffset, editBottom - viewportHeight))
+        end
+        scroll:SetVerticalScroll(scrollOffset)
+    end
+
+    page:SetScript("OnShow", RefreshQuickLootList)
+    page:SetScript("OnHide", function()
+        if expandedItem then
+            expandedItem = nil
+            RefreshQuickLootList()
+        end
+    end)
+    iNIF.RefreshQuickLootList = RefreshQuickLootList
+    page:SetHeight(-y + list:GetHeight() + 16)
 end
 
 -- ╭────────────────────────────────────────────────────────────────────────────────╮
@@ -269,504 +790,268 @@ function iNIF.CreateOptionsPanel()
     pageHeader.subtitle:SetPoint("TOPRIGHT", pageHeader, "TOPRIGHT", -20, -34)
     pageHeader.subtitle:SetJustifyH("LEFT")
     local pageInfo = {
-        { L["Tab1General"], L["SettingsGeneralSummary"] or "Choose how rolls and alerts appear." },
-        { L["Tab2QuickLoot"], L["SettingsQuickLootSummary"] or "Set automatic choices for specific items." },
-        { L["Tab3Enchanter"], L["SettingsEnchanterSummary"] or "Manage disenchant rolls and session history." },
-        { L["Tab4About"], L["SettingsAboutSummary"] or "Addon information and debugging." },
-        { L["TabIWRPromo"], L["SettingsCompanionSummary"] or "Information and settings for this addon." },
-        { L["TabIRCPromo"], L["SettingsCompanionSummary"] or "Information and settings for this addon." },
-        { L["TabISTPromo"], L["SettingsCompanionSummary"] or "Information and settings for this addon." },
+        { title = L["Tab1General"], summary = L["SettingsGeneralSummary"] },
+        { title = L["Tab2QuickLoot"], summary = L["SettingsQuickLootSummary"] },
+        { title = L["Tab3Enchanter"], summary = L["SettingsEnchanterSummary"] },
+        { title = L["Tab4About"], summary = L["SettingsAboutSummary"] },
+        { title = L["TabIWRPromo"], summary = L["SettingsCompanionSummary"] },
+        { title = L["TabIRCPromo"], summary = L["SettingsCompanionSummary"] },
+        { title = L["TabISTPromo"], summary = L["SettingsCompanionSummary"] },
+        { title = L["SettingsTabAlerts"], summary = L["SettingsAlertsSummary"] },
+        { title = SettingsText(L["SectionChatOutput"]), summary = L["SettingsChatOutputSummary"] },
     }
-
-    -- Tab content frames with scroll
-    local scrollFrames = {}
-    local scrollChildren = {}
+    local groups = {
+        { title = L["SettingsSidebarSetup"], pages = { 1, 2, 3 } },
+        { title = L["SettingsSidebarInterface"], pages = { 8, 9 } },
+        { title = L["SettingsSidebarAddon"], pages = { 4 } },
+        { title = SettingsText(L["SidebarHeaderOtherAddons"]), pages = { 5, 6, 7 } },
+    }
+    local searchEntries = {}
     local contentWidth = 592
-
-    local function CreateTabContent()
+    local function CreateTabContent(index)
+        local page = pageInfo[index]
         local container = CreateFrame("Frame", nil, contentArea)
         container:SetPoint("TOPLEFT", contentArea, "TOPLEFT", 5, -62)
         container:SetPoint("BOTTOMRIGHT", contentArea, "BOTTOMRIGHT", -5, 5)
         container:Hide()
+        page.container = container
 
-        local scrollFrame = CreateFrame("ScrollFrame", nil, container, "UIPanelScrollFrameTemplate")
-        scrollFrame:SetPoint("TOPLEFT", container, "TOPLEFT", 0, 0)
-        scrollFrame:SetPoint("BOTTOMRIGHT", container, "BOTTOMRIGHT", -22, 0)
-        StyleSettingsScroll(scrollFrame)
+        local scroll = CreateFrame("ScrollFrame", nil, container, "UIPanelScrollFrameTemplate")
+        scroll:SetPoint("TOPLEFT", container, "TOPLEFT")
+        scroll:SetPoint("BOTTOMRIGHT", container, "BOTTOMRIGHT", -22, 0)
+        StyleSettingsScroll(scroll)
+        page.scroll = scroll
 
-        local scrollChild = CreateFrame("Frame", nil, scrollFrame)
-        scrollChild:SetWidth(contentWidth)
-        scrollChild:SetHeight(1)
-        scrollFrame:SetScrollChild(scrollChild)
+        local child = CreateFrame("Frame", nil, scroll)
+        child:SetSize(contentWidth, 1)
+        scroll:SetScrollChild(child)
+        page.content = child
+        function child:IndexSetting(label, y, description)
+            local name, heading = SettingsText(label), SettingsText(self.settingsSection)
+            local path = page.title
+            if heading ~= "" and heading ~= name and heading ~= path then path = path .. " / " .. heading end
+            searchEntries[#searchEntries + 1] = {
+                label = name, path = path, index = index, y = -y,
+                searchText = (name .. " " .. path .. " " .. SettingsText(description)):lower(),
+            }
+        end
 
-        container:EnableMouseWheel(true)
-        container:SetScript("OnMouseWheel", function(_, delta)
-            local current = scrollFrame:GetVerticalScroll()
-            local maxScroll = scrollChild:GetHeight() - scrollFrame:GetHeight()
-            if maxScroll < 0 then maxScroll = 0 end
-            local newScroll = current - (delta * 30)
-            if newScroll < 0 then newScroll = 0 end
-            if newScroll > maxScroll then newScroll = maxScroll end
-            scrollFrame:SetVerticalScroll(newScroll)
+        scroll:EnableMouseWheel(true)
+        scroll:SetScript("OnMouseWheel", function(self, delta)
+            local maxScroll = math.max(0, child:GetHeight() - self:GetHeight())
+            self:SetVerticalScroll(math.max(0, math.min(maxScroll, self:GetVerticalScroll() - delta * 30)))
         end)
-
-        table.insert(scrollFrames, scrollFrame)
-        table.insert(scrollChildren, scrollChild)
-
-        return container, scrollChild
+        return child
     end
 
-    local generalContainer, generalContent = CreateTabContent()
-    local quickLootContainer, quickLootContent = CreateTabContent()
-    local enchanterContainer, enchanterContent = CreateTabContent()
-
-    -- ALWAYS create addon tabs (detection deferred to OnShow hook)
-    local aboutContainer, aboutContent = CreateTabContent()
-    local iWRContainer, iWRContent = CreateTabContent()
-    local iRCContainer, iRCContent = CreateTabContent()
-    local iSTContainer, iSTContent = CreateTabContent()
-    local tabContents = {generalContainer, quickLootContainer, enchanterContainer, aboutContainer, iWRContainer, iRCContainer, iSTContainer}
+    local generalContent = CreateTabContent(1)
+    local quickLootContent = CreateTabContent(2)
+    local enchanterContent = CreateTabContent(3)
+    local aboutContent = CreateTabContent(4)
+    local iWRContent = CreateTabContent(5)
+    local iRCContent = CreateTabContent(6)
+    local iSTContent = CreateTabContent(7)
+    local alertsContent = CreateTabContent(8)
+    local chatContent = CreateTabContent(9)
 
     local sidebarButtons = {}
     local activeIndex = 1
+    local closeSearch
+    local function LayoutSidebar()
+        local y = -8
+        for _, group in ipairs(groups) do
+            local header = group.header
+            header:SetPoint("TOPLEFT", sidebar, "TOPLEFT", 6, y)
+            header.toggle:SetText(group.collapsed and "+" or "-")
+            header.bg:SetShown(group.collapsed == true and pageInfo[activeIndex].group == group)
+            y = y - 20
+            for _, index in ipairs(group.pages) do
+                local button = sidebarButtons[index]
+                button:SetShown(not group.collapsed)
+                if not group.collapsed then
+                    button:SetPoint("TOPLEFT", sidebar, "TOPLEFT", 6, y)
+                    y = y - 25
+                end
+            end
+            y = y - 4
+        end
+    end
 
     local function ShowTab(index)
+        local page = pageInfo[index]
+        if not page then return end
         activeIndex = index
-        pageHeader.title:SetText(sidebarButtons[index] and sidebarButtons[index].text:GetText() or pageInfo[index][1])
-        pageHeader.subtitle:SetText(pageInfo[index][2])
-        for i, content in ipairs(tabContents) do
-            content:SetShown(i == index)
-        end
-        for i, btn in ipairs(sidebarButtons) do
-            if i == index then
-                btn.bg:Show()
-                btn.accent:Show()
-                btn.text:SetFontObject(GameFontHighlight)
-                btn.text:SetTextColor(1, 0.78, 0.24)
-            else
-                btn.bg:Hide()
-                btn.accent:Hide()
-                btn.text:SetFontObject(GameFontNormal)
-                btn.text:SetTextColor(0.82, 0.76, 0.66)
-            end
+        page.group.collapsed = false
+        LayoutSidebar()
+        if closeSearch then closeSearch() end
+        pageHeader.title:SetText(sidebarButtons[index].text:GetText())
+        pageHeader.subtitle:SetText(page.summary)
+        for i, entry in ipairs(pageInfo) do
+            local selected = i == index
+            entry.container:SetShown(selected)
+            local button = sidebarButtons[i]
+            button.bg:SetShown(selected)
+            button.accent:SetShown(selected)
+            button.text:SetFontObject(selected and GameFontHighlight or GameFontNormal)
+            if selected then button.text:SetTextColor(1, 0.78, 0.24)
+            else button.text:SetTextColor(0.82, 0.76, 0.66) end
         end
     end
-
+    -- The QuickLoot slash command opens the second page.
     iNIF.ShowTab = ShowTab
 
-    -- Build the page navigation.
-    local sidebarItems = {
-        {type = "header", label = L["SidebarHeaderiNIF"]},
-        {type = "tab", label = L["Tab1General"], index = 1},
-        {type = "tab", label = L["Tab2QuickLoot"], index = 2},
-        {type = "tab", label = L["Tab3Enchanter"] or "Enchanter", index = 3},
-        {type = "tab", label = L["Tab4About"] or L["Tab2About"], index = 4},
-        {type = "header", label = L["SidebarHeaderOtherAddons"]},
-        {type = "tab", label = L["TabIWRPromo"], index = 5},
-        {type = "tab", label = L["TabIRCPromo"], index = 6},
-        {type = "tab", label = L["TabISTPromo"], index = 7},
-    }
+    for _, group in ipairs(groups) do
+        local header = CreateFrame("Button", nil, sidebar)
+        header:SetSize(sidebarWidth - 12, 18)
+        group.header = header
+        local title = header:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+        title:SetPoint("LEFT", header, "LEFT", 6, 0)
+        title:SetText(group.title)
+        title:SetTextColor(unpack(ORANGE))
+        header.toggle = header:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+        header.toggle:SetPoint("RIGHT", header, "RIGHT", -8, 0)
+        header.bg = header:CreateTexture(nil, "BACKGROUND")
+        header.bg:SetAllPoints(header)
+        header.bg:SetColorTexture(0.85, 0.52, 0.12, 0.14)
+        local hover = header:CreateTexture(nil, "HIGHLIGHT")
+        hover:SetAllPoints(header)
+        hover:SetColorTexture(1, 1, 1, 0.08)
+        header:SetScript("OnClick", function()
+            group.collapsed = not group.collapsed
+            LayoutSidebar()
+        end)
 
-    local sidebarY = -10
-    for _, item in ipairs(sidebarItems) do
-        if item.type == "header" then
-            -- Create section header text
-            local headerText = sidebar:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
-            headerText:SetPoint("TOPLEFT", sidebar, "TOPLEFT", 12, sidebarY - 2)
-            headerText:SetText(item.label)
-            sidebarY = sidebarY - 20
-        else
-            -- Create tab button
-            local btn = CreateFrame("Button", nil, sidebar)
-            btn:SetSize(sidebarWidth - 12, 30)
-            btn:SetPoint("TOPLEFT", sidebar, "TOPLEFT", 6, sidebarY)
-
-            local bg = btn:CreateTexture(nil, "BACKGROUND")
-            bg:SetAllPoints(btn)
-            bg:SetColorTexture(0.85, 0.52, 0.12, 0.14)
-            bg:Hide()
-            btn.bg = bg
-
-            local accent = btn:CreateTexture(nil, "ARTWORK")
-            accent:SetWidth(2)
-            accent:SetPoint("TOPLEFT", btn, "TOPLEFT", 1, -3)
-            accent:SetPoint("BOTTOMLEFT", btn, "BOTTOMLEFT", 1, 3)
-            accent:SetColorTexture(ORANGE[1], ORANGE[2], ORANGE[3], 0.95)
-            accent:Hide()
-            btn.accent = accent
-
-            local text = btn:CreateFontString(nil, "OVERLAY", "GameFontNormal")
-            text:SetPoint("LEFT", btn, "LEFT", 14, 0)
-            text:SetText(item.label)
-            btn.text = text
-
-            local highlight = btn:CreateTexture(nil, "HIGHLIGHT")
-            highlight:SetAllPoints(btn)
+        for _, index in ipairs(group.pages) do
+            local page = pageInfo[index]
+            page.group = group
+            local button = CreateFrame("Button", nil, sidebar)
+            button:SetSize(sidebarWidth - 12, 24)
+            button.bg = button:CreateTexture(nil, "BACKGROUND")
+            button.bg:SetAllPoints(button)
+            button.bg:SetColorTexture(0.85, 0.52, 0.12, 0.14)
+            button.accent = button:CreateTexture(nil, "ARTWORK")
+            button.accent:SetWidth(2)
+            button.accent:SetPoint("TOPLEFT", button, "TOPLEFT", 1, -3)
+            button.accent:SetPoint("BOTTOMLEFT", button, "BOTTOMLEFT", 1, 3)
+            button.accent:SetColorTexture(ORANGE[1], ORANGE[2], ORANGE[3], 0.95)
+            button.text = button:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+            button.text:SetPoint("LEFT", button, "LEFT", 14, 0)
+            button.text:SetText(page.title)
+            local highlight = button:CreateTexture(nil, "HIGHLIGHT")
+            highlight:SetAllPoints(button)
             highlight:SetColorTexture(1, 1, 1, 0.08)
-
-            btn:SetScript("OnClick", function()
-                ShowTab(item.index)
-            end)
-
-            sidebarButtons[item.index] = btn
-            sidebarY = sidebarY - 32
+            button:SetScript("OnClick", function() ShowTab(index) end)
+            sidebarButtons[index] = button
         end
     end
 
-    -- Show first tab by default
+    local searchMarker
+    closeSearch = CreateSettingsSearch(settingsFrame, closeButton, searchEntries, function(entry)
+        if not entry then return end
+        ShowTab(entry.index)
+        local page = pageInfo[entry.index]
+        local child, scroll = page.content, page.scroll
+        local maxScroll = math.max(0, child:GetHeight() - scroll:GetHeight())
+        scroll:SetVerticalScroll(math.max(0, math.min(entry.y - 8, maxScroll)))
+        if searchMarker then searchMarker:Hide() end
+        if not child.searchMarker then
+            child.searchMarker = child:CreateTexture(nil, "BACKGROUND")
+            child.searchMarker:SetColorTexture(1, 0.59, 0.09, 0.14)
+            child.searchMarker:SetHeight(26)
+        end
+        local marker = child.searchMarker
+        searchMarker = marker
+        marker:ClearAllPoints()
+        marker:SetPoint("TOPLEFT", child, "TOPLEFT", 10, -entry.y + 2)
+        marker:SetPoint("TOPRIGHT", child, "TOPRIGHT", -10, -entry.y + 2)
+        marker:Show()
+        local revision = (marker.revision or 0) + 1
+        marker.revision = revision
+        C_Timer.After(2, function()
+            if marker.revision == revision then marker:Hide() end
+        end)
+    end)
     ShowTab(1)
 
-    -- Track checkboxes for refresh
     local checkboxRefs = {}
-
-    -- ╭────────────────────────────────────────────────────────────────────────────╮
-    -- │                          General Tab Content                               │
-    -- ╰────────────────────────────────────────────────────────────────────────────╯
-    local y = -10
-
-    _, y = CreateSectionHeader(generalContent, L["SettingsSectionAddon"], y)
-
-    local cbEnabled
-    cbEnabled, y = CreateSettingsCheckbox(generalContent, L["SettingsEnableAddon"],
-        L["SettingsEnableAddonDesc"], y, "enabled")
-    checkboxRefs.enabled = cbEnabled
-
-    local cbNotify
-    cbNotify, y = CreateSettingsCheckbox(generalContent, L["SettingsShowNotifications"],
-        L["SettingsShowNotificationsDesc"], y, "showNotifications")
-    checkboxRefs.showNotifications = cbNotify
-
-    local cbParty
-    cbParty, y = CreateSettingsCheckbox(generalContent, L["SettingsPartyAnnounce"],
-        L["SettingsPartyAnnounceDesc"], y, "partyMessages")
-    checkboxRefs.partyMessages = cbParty
-
-    local cbHideLootFrame
-    cbHideLootFrame, y = CreateSettingsCheckbox(generalContent, L["SettingsHideLootFrame"],
-        L["SettingsHideLootFrameDesc"], y, "hideLootFrame")
-    checkboxRefs.hideLootFrame = cbHideLootFrame
-
-    local cbHideMonitorWindow
-    cbHideMonitorWindow, y = CreateSettingsCheckbox(generalContent, L["SettingsHideMonitor"],
-        L["SettingsHideMonitorDesc"], y, "hideMonitorWindow")
-    checkboxRefs.hideMonitorWindow = cbHideMonitorWindow
-
-    -- ── Ninja Detection ──
-    y = y - 10
-    _, y = CreateSectionHeader(generalContent, L["SettingsSectionNinjaDetection"] or "Ninja Detection", y)
-
-    local cbNinja
-    cbNinja, y = CreateSettingsCheckbox(generalContent, L["SettingsNinjaDetection"] or "Enable Ninja Detection",
-        L["SettingsNinjaDetectionDesc"] or "", y, "ninjaDetection")
-    checkboxRefs.ninjaDetection = cbNinja
-
-    local cbNinjaAnnounce
-    cbNinjaAnnounce, y = CreateSettingsCheckbox(generalContent, L["SettingsNinjaAnnounce"] or "Announce ninja to party/raid",
-        L["SettingsNinjaAnnounceDesc"] or "", y, "ninjaAnnounce")
-    checkboxRefs.ninjaAnnounce = cbNinjaAnnounce
-
-    -- ── Roll Tracker ──
-    y = y - 10
-    _, y = CreateSectionHeader(generalContent, L["SettingsSectionRollTracker"] or "Roll Tracker", y)
-
-    local cbRollTracker
-    cbRollTracker, y = CreateSettingsCheckbox(generalContent, L["SettingsRollTracker"] or "Enable Roll Tracker",
-        L["SettingsRollTrackerDesc"] or "", y, "rollTracker")
-    checkboxRefs.rollTracker = cbRollTracker
-
-    -- ── Roll Count Display ──
-    y = y - 10
-    _, y = CreateSectionHeader(generalContent, L["SettingsSectionRollCounts"] or "Roll Count Display", y)
-
-    local cbShowRollCounts
-    cbShowRollCounts, y = CreateSettingsCheckbox(generalContent,
-        L["SettingsShowRollCounts"] or "Show Need/Greed/Pass counters on loot roll frame",
-        L["SettingsShowRollCountsDesc"] or "Displays small counters above each button showing how many players have pressed Need, Greed or Pass.",
-        y, "showRollCounts")
-    checkboxRefs.showRollCounts = cbShowRollCounts
-    -- Immediately show/hide existing labels when the setting is toggled
-    local baseOnClick = cbShowRollCounts:GetScript("OnClick")
-    cbShowRollCounts:SetScript("OnClick", function(self)
-        if baseOnClick then baseOnClick(self) end
-        iNIF.RefreshRollCountLabels()
-    end)
-
-    -- Show Luck Meter button
-    local btnLuck = CreateFrame("Button", nil, generalContent, BACKDROP_TEMPLATE)
-    btnLuck:SetSize(150, 22)
-    btnLuck:SetPoint("TOPLEFT", generalContent, "TOPLEFT", 25, y)
-    StyleSettingsButton(btnLuck)
-    btnLuck:SetText(L["RollTrackerShowButton"] or "Show Luck Meter")
-    btnLuck:SetScript("OnClick", function()
-        if iNIF.ToggleLuckMeter then iNIF.ToggleLuckMeter() end
-    end)
-    y = y - 30
-
-    -- Section: Chat Output
-    _, y = CreateSectionHeader(generalContent, L["SectionChatOutput"], y - 6)
-
-    local generalChatCb = CreateFrame("CheckButton", nil, generalContent, CHECKBOX_TEMPLATE)
-    generalChatCb:SetPoint("TOPLEFT", generalContent, "TOPLEFT", 20, y)
-    if not generalChatCb.Text then
-        generalChatCb.Text = generalChatCb:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
-        generalChatCb.Text:SetPoint("LEFT", generalChatCb, "RIGHT", 4, 0)
+    local function AddCheckbox(content, labelKey, descKey, y, setting)
+        local checkbox, nextY = CreateSettingsCheckbox(content, L[labelKey], L[descKey], y, setting)
+        checkboxRefs[setting] = checkbox
+        return checkbox, nextY
     end
-    generalChatCb.Text:SetText("|cFF808080General " .. (L["ChatFrameAlwaysOn"] or "(always on)") .. Colors.Reset)
-    StyleSettingsCheckbox(generalChatCb)
-    generalChatCb:SetChecked(true)
-    generalChatCb:Disable()
-    y = y - 22
 
+    local _, y = CreateSectionHeader(generalContent, L["SettingsSectionAddon"], -10)
+    _, y = AddCheckbox(generalContent, "SettingsEnableAddon", "SettingsEnableAddonDesc", y, "enabled")
+
+    _, y = CreateSectionHeader(generalContent, L["SettingsSectionLootDisplay"], y - 6)
+    _, y = AddCheckbox(generalContent, "SettingsHideLootFrame", "SettingsHideLootFrameDesc", y, "hideLootFrame")
+    _, y = AddCheckbox(generalContent, "SettingsHideMonitor", "SettingsHideMonitorDesc", y, "hideMonitorWindow")
+    local showRollCounts
+    showRollCounts, y = AddCheckbox(generalContent, "SettingsShowRollCounts", "SettingsShowRollCountsDesc", y, "showRollCounts")
+    showRollCounts:HookScript("OnClick", iNIF.RefreshRollCountLabels)
+
+    _, y = CreateSectionHeader(generalContent, L["SettingsSectionRollTracker"], y - 6)
+    local trackRolls
+    trackRolls, y = AddCheckbox(generalContent, "SettingsRollTracker", "SettingsRollTrackerDesc", y, "rollTracker")
+    trackRolls:HookScript("OnClick", iNIF.UpdateDungeonRollRun)
+    local trackerButton = CreateFrame("Button", nil, generalContent, BACKDROP_TEMPLATE)
+    trackerButton:SetSize(188, 28)
+    trackerButton:SetPoint("TOPLEFT", generalContent, "TOPLEFT", 20, y)
+    StyleSettingsButton(trackerButton)
+    trackerButton:SetText(L["RollTrackerShowButton"])
+    trackerButton:SetScript("OnClick", function() iNIF.ToggleRollTracker() end)
+    generalContent:IndexSetting(L["RollTrackerShowButton"], y)
+    generalContent:SetHeight(-y + 48)
+
+    _, y = CreateSectionHeader(alertsContent, L["SettingsSectionNotifications"], -10)
+    _, y = AddCheckbox(alertsContent, "SettingsShowNotifications", "SettingsShowNotificationsDesc", y, "showNotifications")
+    _, y = AddCheckbox(alertsContent, "SettingsPartyAnnounce", "SettingsPartyAnnounceDesc", y, "partyMessages")
+    _, y = CreateSectionHeader(alertsContent, L["SettingsSectionNinjaDetection"], y - 6)
+    local ninja, ninjaAnnounce
+    ninja, y = AddCheckbox(alertsContent, "SettingsNinjaDetection", "SettingsNinjaDetectionDesc", y, "ninjaDetection")
+    ninjaAnnounce, y = AddCheckbox(alertsContent, "SettingsNinjaAnnounce", "SettingsNinjaAnnounceDesc", y, "ninjaAnnounce")
+    alertsContent:SetHeight(-y + 16)
+    local ninjaDisabled = CreateDisabledCheckboxTip(ninjaAnnounce, L["SettingsNinjaAnnounceDisabled"])
+    local function RefreshNinjaAlert()
+        local enabled = not not iNIFDB.ninjaDetection
+        ninjaAnnounce:SetControlEnabled(enabled)
+        ninjaDisabled:SetShown(not enabled)
+    end
+    ninja:HookScript("OnClick", RefreshNinjaAlert)
+    RefreshNinjaAlert()
+
+    _, y = CreateSectionHeader(chatContent, L["SettingsSectionChatWindows"], -10)
     if not iNIFDB.ChatFrames then iNIFDB.ChatFrames = {} end
-    local skipTabs = { ["Combat Log"] = true, ["Voice"] = true }
-    for i = 2, NUM_CHAT_WINDOWS do
-        local name = GetChatWindowInfo(i)
-        if name and name ~= "" and not skipTabs[name] then
-            local frameIndex = i
-            local cb = CreateFrame("CheckButton", nil, generalContent, CHECKBOX_TEMPLATE)
-            cb:SetPoint("TOPLEFT", generalContent, "TOPLEFT", 20, y)
-            if not cb.Text then
-                cb.Text = cb:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
-                cb.Text:SetPoint("LEFT", cb, "RIGHT", 4, 0)
-            end
-            cb.Text:SetText(name)
-            cb.Text:SetTextColor(0.96, 0.90, 0.78)
+    local skipTabs = { [_G.COMBAT_LOG or "Combat Log"] = true, [_G.VOICE or "Voice"] = true }
+    for index = 1, NUM_CHAT_WINDOWS do
+        local name = GetChatWindowInfo(index)
+        if index == 1 and (not name or name == "") then name = _G.GENERAL or "General" end
+        if name and name ~= "" and (index == 1 or not skipTabs[name]) then
+            local cb = CreateFrame("CheckButton", nil, chatContent, CHECKBOX_TEMPLATE)
+            cb:SetPoint("TOPLEFT", chatContent, "TOPLEFT", 20, y)
+            if not cb.Text then cb.Text = cb:CreateFontString(nil, "OVERLAY", "GameFontHighlight") end
             StyleSettingsCheckbox(cb)
-            cb:SetChecked(iNIFDB.ChatFrames[frameIndex] or false)
-            cb:SetScript("OnClick", function(self)
-                iNIFDB.ChatFrames[frameIndex] = self:GetChecked() and true or false
-            end)
-            y = y - 22
+            cb.Text:SetText(index == 1 and name .. " " .. L["ChatFrameAlwaysOn"] or name)
+            cb.Text:SetTextColor(0.96, 0.90, 0.78)
+            cb:SetChecked(index == 1 or iNIFDB.ChatFrames[index] == true)
+            if index == 1 then
+                cb:Disable()
+                cb:SetAlpha(0.55)
+            else
+                cb:SetScript("OnClick", function(self)
+                    iNIFDB.ChatFrames[index] = self:GetChecked() and true or false
+                end)
+            end
+            chatContent:IndexSetting(name, y)
+            y = y - 32
         end
     end
-
-    scrollChildren[1]:SetHeight(math.abs(y) + 20)
+    chatContent:SetHeight(-y + 16)
 
     -- ╭────────────────────────────────────────────────────────────────────────────╮
     -- │                        QuickLoot Tab Content                               │
     -- ╰────────────────────────────────────────────────────────────────────────────╯
-    y = -10
-
-    _, y = CreateSectionHeader(quickLootContent, L["SettingsSectionQuickLoot"], y)
-
-    local qlDesc
-    qlDesc, y = CreateInfoText(quickLootContent, L["QuickLootDesc"], y, "GameFontHighlight")
-    y = y - 6
-
-    -- Input row: EditBox + Need/Greed/Pass buttons
-    local qlInputRow = CreateFrame("Frame", nil, quickLootContent)
-    qlInputRow:SetSize(500, 30)
-    qlInputRow:SetPoint("TOPLEFT", quickLootContent, "TOPLEFT", 25, y)
-
-    local qlEditBox = CreateFrame("EditBox", nil, qlInputRow, BACKDROP_TEMPLATE)
-    qlEditBox:SetSize(260, 22)
-    qlEditBox:SetPoint("LEFT", qlInputRow, "LEFT", 0, 0)
-    qlEditBox:SetBackdrop(PANEL_BACKDROP)
-    qlEditBox:SetBackdropColor(0.022, 0.019, 0.015, 0.99)
-    qlEditBox:SetBackdropBorderColor(0.52, 0.33, 0.09, 0.95)
-    qlEditBox:SetTextInsets(7, 7, 0, 0)
-    qlEditBox:SetAutoFocus(false)
-    qlEditBox:SetFontObject(GameFontHighlight)
-    qlEditBox:SetMaxLetters(80)
-
-    -- Placeholder text
-    local qlPlaceholder = qlEditBox:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
-    qlPlaceholder:SetPoint("LEFT", qlEditBox, "LEFT", 6, 0)
-    qlPlaceholder:SetText(L["QuickLootItemNamePlaceholder"])
-    qlEditBox:SetScript("OnTextChanged", function(self)
-        qlPlaceholder:SetShown(self:GetText() == "")
-    end)
-    qlEditBox:SetScript("OnEditFocusGained", function(self)
-        qlPlaceholder:SetShown(self:GetText() == "")
-    end)
-    qlEditBox:SetScript("OnEditFocusLost", function(self)
-        qlPlaceholder:SetShown(self:GetText() == "")
-    end)
-
-    -- Add rule function
-    local function AddQuickLootRule(rollType)
-        local itemName = qlEditBox:GetText()
-        if not itemName or itemName == "" then
-            Print(L["QuickLootEmptyName"])
-            return
-        end
-        itemName = strtrim(itemName)
-        if itemName == "" then
-            Print(L["QuickLootEmptyName"])
-            return
-        end
-        iNIFCharDB.quickLoot[itemName] = rollType
-        local actionName = rollType == 1 and L["QuickLootActionNeed"] or rollType == 2 and L["QuickLootActionGreed"] or rollType == 3 and L["QuickLootActionToggle"] or L["QuickLootActionPass"]
-        Print(string.format(L["QuickLootAdded"], itemName, actionName))
-        qlEditBox:SetText("")
-        qlEditBox:ClearFocus()
-        if iNIF.RefreshQuickLootList then iNIF.RefreshQuickLootList() end
-    end
-
-    -- Need button
-    local btnNeed = CreateFrame("Button", nil, qlInputRow, BACKDROP_TEMPLATE)
-    btnNeed:SetSize(60, 22)
-    btnNeed:SetPoint("LEFT", qlEditBox, "RIGHT", 8, 0)
-    StyleSettingsButton(btnNeed)
-    btnNeed:SetText(L["QuickLootBtnNeed"])
-    btnNeed:GetFontString():SetTextColor(1, 0.3, 0.3)
-    btnNeed:SetScript("OnClick", function() AddQuickLootRule(1) end)
-
-    -- Greed button
-    local btnGreed = CreateFrame("Button", nil, qlInputRow, BACKDROP_TEMPLATE)
-    btnGreed:SetSize(60, 22)
-    btnGreed:SetPoint("LEFT", btnNeed, "RIGHT", 4, 0)
-    StyleSettingsButton(btnGreed)
-    btnGreed:SetText(L["QuickLootBtnGreed"])
-    btnGreed:GetFontString():SetTextColor(0.3, 1, 0.3)
-    btnGreed:SetScript("OnClick", function() AddQuickLootRule(2) end)
-
-    -- Pass button
-    local btnPass = CreateFrame("Button", nil, qlInputRow, BACKDROP_TEMPLATE)
-    btnPass:SetSize(60, 22)
-    btnPass:SetPoint("LEFT", btnGreed, "RIGHT", 4, 0)
-    StyleSettingsButton(btnPass)
-    btnPass:SetText(L["QuickLootBtnPass"])
-    btnPass:GetFontString():SetTextColor(1, 1, 0.3)
-    btnPass:SetScript("OnClick", function() AddQuickLootRule(0) end)
-
-    -- Toggle button (auto-check iNIF checkbox instead of instant roll)
-    local btnToggle = CreateFrame("Button", nil, qlInputRow, BACKDROP_TEMPLATE)
-    btnToggle:SetSize(60, 22)
-    btnToggle:SetPoint("LEFT", btnPass, "RIGHT", 4, 0)
-    StyleSettingsButton(btnToggle)
-    btnToggle:SetText(L["QuickLootBtnToggle"])
-    btnToggle:GetFontString():SetTextColor(1, 0.59, 0.09)
-    btnToggle:SetScript("OnClick", function() AddQuickLootRule(3) end)
-
-    -- Enter key submits as Greed by default
-    qlEditBox:SetScript("OnEnterPressed", function(self)
-        AddQuickLootRule(2)
-    end)
-    qlEditBox:SetScript("OnEscapePressed", function(self) self:ClearFocus() end)
-
-    y = y - 36
-
-    -- Rules list container with border
-    local qlListBorder = CreateFrame("Frame", nil, quickLootContent, "BackdropTemplate")
-    qlListBorder:SetPoint("TOPLEFT", quickLootContent, "TOPLEFT", 25, y)
-    qlListBorder:SetPoint("TOPRIGHT", quickLootContent, "TOPRIGHT", -25, y)
-    qlListBorder:SetHeight(250)
-    qlListBorder:SetBackdrop({
-        bgFile = "Interface\\BUTTONS\\WHITE8X8",
-        edgeFile = "Interface\\BUTTONS\\WHITE8X8",
-        edgeSize = 1,
-    })
-    qlListBorder:SetBackdropColor(0.022, 0.019, 0.015, 0.92)
-    qlListBorder:SetBackdropBorderColor(0.48, 0.31, 0.10, 0.85)
-
-    -- Scrollable list inside the border
-    local qlScrollFrame = CreateFrame("ScrollFrame", nil, qlListBorder, "UIPanelScrollFrameTemplate")
-    qlScrollFrame:SetPoint("TOPLEFT", qlListBorder, "TOPLEFT", 4, -4)
-    qlScrollFrame:SetPoint("BOTTOMRIGHT", qlListBorder, "BOTTOMRIGHT", -24, 4)
-    StyleSettingsScroll(qlScrollFrame)
-
-    local qlScrollChild = CreateFrame("Frame", nil, qlScrollFrame)
-    qlScrollChild:SetWidth(qlScrollFrame:GetWidth() or 440)
-    qlScrollChild:SetHeight(1)
-    qlScrollFrame:SetScrollChild(qlScrollChild)
-
-    -- "No rules" placeholder text
-    local qlNoRules = qlScrollChild:CreateFontString(nil, "OVERLAY", "GameFontDisable")
-    qlNoRules:SetPoint("TOP", qlScrollChild, "TOP", 0, -20)
-    qlNoRules:SetText(L["QuickLootNoRules"])
-
-    -- Refresh list function
-    local function RefreshQuickLootList()
-        -- Clear existing row frames
-        local children = {qlScrollChild:GetChildren()}
-        for _, child in ipairs(children) do
-            child:Hide()
-            child:SetParent(nil)
-        end
-
-        -- Sort entries alphabetically
-        if not iNIFCharDB.quickLoot then iNIFCharDB.quickLoot = {} end
-        local sorted = {}
-        for itemName, rollType in pairs(iNIFCharDB.quickLoot) do
-            table.insert(sorted, {name = itemName, action = rollType})
-        end
-        table.sort(sorted, function(a, b) return a.name < b.name end)
-
-        if #sorted == 0 then
-            qlNoRules:Show()
-            qlScrollChild:SetHeight(60)
-            return
-        end
-        qlNoRules:Hide()
-
-        local rowHeight = 24
-        local rowY = 0
-        for i, entry in ipairs(sorted) do
-            local row = CreateFrame("Frame", nil, qlScrollChild, "BackdropTemplate")
-            row:SetHeight(rowHeight)
-            row:SetPoint("TOPLEFT", qlScrollChild, "TOPLEFT", 0, -rowY)
-            row:SetPoint("TOPRIGHT", qlScrollChild, "TOPRIGHT", 0, -rowY)
-
-            -- Alternating row backgrounds
-            if i % 2 == 0 then
-                row:SetBackdrop({bgFile = "Interface\\BUTTONS\\WHITE8X8"})
-                row:SetBackdropColor(1, 1, 1, 0.03)
-            end
-
-            -- Item name
-            local nameText = row:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
-            nameText:SetPoint("LEFT", row, "LEFT", 8, 0)
-            nameText:SetWidth(300)
-            nameText:SetJustifyH("LEFT")
-            nameText:SetText(entry.name)
-
-            -- Action button (clickable to cycle Need/Greed/Pass)
-            local capturedName = entry.name
-            local actionBtn = CreateFrame("Button", nil, row, BACKDROP_TEMPLATE)
-            actionBtn:SetSize(74, 20)
-            actionBtn:SetPoint("RIGHT", row, "RIGHT", -28, 0)
-            StyleSettingsButton(actionBtn)
-            local actionText = entry.action == 1 and L["QuickLootActionNeed"] or entry.action == 2 and L["QuickLootActionGreed"] or entry.action == 3 and L["QuickLootActionToggle"] or L["QuickLootActionPass"]
-            actionBtn:SetText(actionText)
-            actionBtn:SetScript("OnClick", function()
-                local current = iNIFCharDB.quickLoot[capturedName]
-                -- Cycle: Need(1) -> Greed(2) -> Pass(0) -> Toggle(3) -> Need(1)
-                local nextAction = current == 1 and 2 or current == 2 and 0 or current == 0 and 3 or 1
-                iNIFCharDB.quickLoot[capturedName] = nextAction
-                RefreshQuickLootList()
-            end)
-            actionBtn:HookScript("OnEnter", function(self)
-                SetCursor("INTERACT_CURSOR")
-            end)
-            actionBtn:HookScript("OnLeave", function(self)
-                SetCursor(nil)
-            end)
-
-            -- Remove button
-            local removeBtn = CreateFrame("Button", nil, row, BACKDROP_TEMPLATE)
-            removeBtn:SetSize(20, 20)
-            removeBtn:SetPoint("RIGHT", row, "RIGHT", -6, 0)
-            StyleSettingsButton(removeBtn)
-            removeBtn:SetText(L["QuickLootRemove"])
-            removeBtn:GetFontString():SetTextColor(1, 0.3, 0.3)
-            removeBtn:SetScript("OnClick", function()
-                iNIFCharDB.quickLoot[capturedName] = nil
-                Print(string.format(L["QuickLootRemoved"], capturedName))
-                RefreshQuickLootList()
-            end)
-
-            rowY = rowY + rowHeight
-        end
-
-        qlScrollChild:SetHeight(math.max(rowY, 60))
-    end
-
-    iNIF.RefreshQuickLootList = RefreshQuickLootList
-    RefreshQuickLootList()
-
-    y = y - 260
-    scrollChildren[2]:SetHeight(400)
+    BuildQuickLootPage(quickLootContent, contentWidth)
 
     -- ╭────────────────────────────────────────────────────────────────────────────╮
     -- │                        Enchanter Tab Content                               │
@@ -777,9 +1062,7 @@ function iNIF.CreateOptionsPanel()
     _, y = CreateSectionHeader(enchanterContent, L["SettingsSectionEnchanterMode"], y)
 
     local cbEnchanter
-    cbEnchanter, y = CreateSettingsCheckbox(enchanterContent, L["SettingsEnchanterMode"],
-        L["SettingsEnchanterModeDesc"], y, "enchanterMode")
-    checkboxRefs.enchanterMode = cbEnchanter
+    cbEnchanter, y = AddCheckbox(enchanterContent, "SettingsEnchanterMode", "SettingsEnchanterModeDesc", y, "enchanterMode")
 
     -- Override OnClick: block toggle during active rolls
     cbEnchanter:SetScript("OnClick", function(self)
@@ -794,60 +1077,40 @@ function iNIF.CreateOptionsPanel()
         UpdateAllCheckboxes("enchanterMode", checked)
     end)
 
-    -- Grey out checkbox when rolls are active (poll on show/update)
-    local enchanterTicker = nil
+    local enchanterDisabled = CreateDisabledCheckboxTip(cbEnchanter, L["SettingsEnchanterUnavailable"])
+    local enchanterTicker
     local function UpdateEnchanterCheckboxState()
         local hasRolls = HasActiveRolls()
-        if hasRolls then
-            cbEnchanter:SetAlpha(0.4)
-            cbEnchanter:SetEnabled(false)
-            cbEnchanter.Text:SetTextColor(0.5, 0.5, 0.5)
-        else
-            cbEnchanter:SetAlpha(1.0)
-            cbEnchanter:SetEnabled(true)
-            cbEnchanter.Text:SetTextColor(1, 1, 1)
-        end
+        cbEnchanter:SetControlEnabled(not hasRolls)
+        enchanterDisabled:SetShown(hasRolls)
     end
 
-    settingsFrame:HookScript("OnShow", function()
+    pageInfo[3].container:HookScript("OnShow", function()
         UpdateEnchanterCheckboxState()
         if not enchanterTicker then
             enchanterTicker = C_Timer.NewTicker(0.5, UpdateEnchanterCheckboxState)
         end
     end)
-    settingsFrame:HookScript("OnHide", function()
+    pageInfo[3].container:HookScript("OnHide", function()
         if enchanterTicker then
             enchanterTicker:Cancel()
             enchanterTicker = nil
         end
     end)
 
-    local cbAnnounceDE
-    cbAnnounceDE, y = CreateSettingsCheckbox(enchanterContent, L["SettingsAnnounceDE"] or "Announce item received for DE",
-        L["SettingsAnnounceDEDesc"] or "", y, "enchanterAnnounceDE")
-    checkboxRefs.enchanterAnnounceDE = cbAnnounceDE
-
-    local cbAnnounceResults
-    cbAnnounceResults, y = CreateSettingsCheckbox(enchanterContent, L["SettingsAnnounceResults"] or "Announce disenchant results",
-        L["SettingsAnnounceResultsDesc"] or "", y, "enchanterAnnounceResults")
-    checkboxRefs.enchanterAnnounceResults = cbAnnounceResults
+    _, y = AddCheckbox(enchanterContent, "SettingsAnnounceDE", "SettingsAnnounceDEDesc", y, "enchanterAnnounceDE")
+    _, y = AddCheckbox(enchanterContent, "SettingsAnnounceResults", "SettingsAnnounceResultsDesc", y, "enchanterAnnounceResults")
 
     -- ── Disenchant History ──
     y = y - 10
     _, y = CreateSectionHeader(enchanterContent, L["SettingsSectionEnchanterHistory"] or "Disenchant History", y)
 
     -- History list container
-    local deHistoryBorder = CreateFrame("Frame", nil, enchanterContent, "BackdropTemplate")
-    deHistoryBorder:SetPoint("TOPLEFT", enchanterContent, "TOPLEFT", 25, y)
-    deHistoryBorder:SetPoint("TOPRIGHT", enchanterContent, "TOPRIGHT", -25, y)
+    local deHistoryBorder = CreateFrame("Frame", nil, enchanterContent, BACKDROP_TEMPLATE)
+    deHistoryBorder:SetPoint("TOPLEFT", enchanterContent, "TOPLEFT", 20, y)
+    deHistoryBorder:SetPoint("TOPRIGHT", enchanterContent, "TOPRIGHT", -20, y)
     deHistoryBorder:SetHeight(150)
-    deHistoryBorder:SetBackdrop({
-        bgFile = "Interface\\BUTTONS\\WHITE8X8",
-        edgeFile = "Interface\\BUTTONS\\WHITE8X8",
-        edgeSize = 1,
-    })
-    deHistoryBorder:SetBackdropColor(0.022, 0.019, 0.015, 0.92)
-    deHistoryBorder:SetBackdropBorderColor(0.48, 0.31, 0.10, 0.85)
+    StyleSettingsSurface(deHistoryBorder)
 
     local deHistoryScroll = CreateFrame("ScrollFrame", nil, deHistoryBorder, "UIPanelScrollFrameTemplate")
     deHistoryScroll:SetPoint("TOPLEFT", deHistoryBorder, "TOPLEFT", 4, -4)
@@ -855,7 +1118,7 @@ function iNIF.CreateOptionsPanel()
     StyleSettingsScroll(deHistoryScroll)
 
     local deHistoryChild = CreateFrame("Frame", nil, deHistoryScroll)
-    deHistoryChild:SetWidth(deHistoryScroll:GetWidth() or 440)
+    deHistoryChild:SetWidth(contentWidth - 68)
     deHistoryChild:SetHeight(1)
     deHistoryScroll:SetScrollChild(deHistoryChild)
 
@@ -878,20 +1141,19 @@ function iNIF.CreateOptionsPanel()
         end
         deHistoryEmpty:Hide()
 
-        local rowHeight = 20
         local rowY = 0
         -- Show newest first
         for i = #iNIF.enchanterHistory, 1, -1 do
             local entry = iNIF.enchanterHistory[i]
             local row = CreateFrame("Frame", nil, deHistoryChild)
-            row:SetHeight(rowHeight)
             row:SetPoint("TOPLEFT", deHistoryChild, "TOPLEFT", 0, -rowY)
             row:SetPoint("TOPRIGHT", deHistoryChild, "TOPRIGHT", 0, -rowY)
 
             local text = row:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
             text:SetPoint("LEFT", row, "LEFT", 8, 0)
-            text:SetWidth(420)
+            text:SetWidth(deHistoryChild:GetWidth() - 16)
             text:SetJustifyH("LEFT")
+            text:SetWordWrap(true)
 
             local matStr = ""
             if entry.mats then
@@ -902,7 +1164,9 @@ function iNIF.CreateOptionsPanel()
             end
             text:SetText((entry.itemLink or "?") .. " → " .. (matStr ~= "" and matStr or "..."))
 
-            rowY = rowY + rowHeight
+            local height = math.max(26, text:GetStringHeight() + 8)
+            row:SetHeight(height)
+            rowY = rowY + height
         end
         deHistoryChild:SetHeight(math.max(rowY, 60))
     end
@@ -913,8 +1177,8 @@ function iNIF.CreateOptionsPanel()
 
     -- Clear History button
     local btnClearHistory = CreateFrame("Button", nil, enchanterContent, BACKDROP_TEMPLATE)
-    btnClearHistory:SetSize(130, 22)
-    btnClearHistory:SetPoint("TOPLEFT", enchanterContent, "TOPLEFT", 25, y)
+    btnClearHistory:SetSize(168, 28)
+    btnClearHistory:SetPoint("TOPLEFT", enchanterContent, "TOPLEFT", 20, y)
     StyleSettingsButton(btnClearHistory)
     btnClearHistory:SetText(L["EnchanterClearHistoryButton"] or "Clear History")
     btnClearHistory:SetScript("OnClick", function()
@@ -923,29 +1187,25 @@ function iNIF.CreateOptionsPanel()
         RefreshEnchanterHistory()
         Print(L["EnchanterHistoryCleared"] or "Disenchant history cleared.")
     end)
+    enchanterContent:IndexSetting(L["EnchanterClearHistoryButton"], y)
 
     -- Open Split Window button
     local btnSplit = CreateFrame("Button", nil, enchanterContent, BACKDROP_TEMPLATE)
-    btnSplit:SetSize(150, 22)
+    btnSplit:SetSize(194, 28)
     btnSplit:SetPoint("LEFT", btnClearHistory, "RIGHT", 8, 0)
     StyleSettingsButton(btnSplit)
     btnSplit:SetText(L["EnchanterSplitButton"] or "Open Split Window")
     btnSplit:SetScript("OnClick", function()
         if iNIF.ToggleSplitWindow then iNIF.ToggleSplitWindow() end
     end)
+    enchanterContent:IndexSetting(L["EnchanterSplitButton"], y)
 
-    y = y - 30
-
-    scrollChildren[3]:SetHeight(math.abs(y) + 20)
+    enchanterContent:SetHeight(-y + 48)
 
     -- ╭────────────────────────────────────────────────────────────────────────────╮
     -- │                          About Tab Content                                 │
     -- ╰────────────────────────────────────────────────────────────────────────────╯
-    y = -10
-
-    _, y = CreateSectionHeader(aboutContent, L["SettingsSectionAbout"], y)
-
-    y = y - 20
+    y = -15
 
     -- Icon
     local iconTexture = aboutContent:CreateTexture(nil, "ARTWORK")
@@ -969,10 +1229,25 @@ function iNIF.CreateOptionsPanel()
     aboutGameVer:SetText(iNIF.GameVersionName or L["AboutGameVersion"])
     y = y - 30
 
-    local aboutInfo
-    aboutInfo, y = CreateInfoText(aboutContent,
+    _, y = CreateInfoText(aboutContent,
         L["AboutDescription1"] .. "\n\n" .. L["AboutDescription2"],
         y, "GameFontHighlight")
+
+    local whatsNewButton = CreateFrame("Button", nil, aboutContent, BACKDROP_TEMPLATE)
+    whatsNewButton:SetSize(150, 28)
+    whatsNewButton:SetPoint("TOPLEFT", aboutContent, "TOPLEFT", 25, y - 4)
+    StyleSettingsButton(whatsNewButton)
+    whatsNewButton:SetText(L["WhatsNewOpen"])
+    whatsNewButton:SetScript("OnClick", function() iNIF.OpenWhatsNew() end)
+    aboutContent:IndexSetting(L["WhatsNewOpen"], y - 4)
+    y = y - 32
+
+    _, y = CreateSectionHeader(aboutContent, L["SettingsSectionCommands"], y - 10)
+    for _, key in ipairs({ "SlashHelpConfig", "SlashHelpQuickLoot", "SlashHelpEnchanter",
+        "SlashHelpSplit", "SlashHelpLuck", "SlashHelpNinja", "SlashHelpWhatsNew" }) do
+        local _, nextY = CreateInfoText(aboutContent, L[key], y, "GameFontHighlightSmall")
+        y = nextY
+    end
 
     -- Discord Section
     y = y - 10
@@ -1007,16 +1282,14 @@ function iNIF.CreateOptionsPanel()
     _, y = CreateSectionHeader(aboutContent, L["SettingsSectionDeveloper"], y)
 
     local cbDebug
-    cbDebug, y = CreateSettingsCheckbox(aboutContent, L["SettingsDebugMode"],
-        L["SettingsDebugModeDesc"], y, "debug")
-    checkboxRefs.debug = cbDebug
+    cbDebug, y = AddCheckbox(aboutContent, "SettingsDebugMode", "SettingsDebugModeDesc", y, "debug")
 
     -- Override the debug checkbox handler to show activation warning
     cbDebug:SetScript("OnClick", function(self)
         iNIF.SetDebugMode(self:GetChecked(), true)
     end)
 
-    scrollChildren[4]:SetHeight(math.abs(y) + 20)
+    aboutContent:SetHeight(-y + 20)
 
     -- ╭────────────────────────────────────────────────────────────────────────────╮
     -- │                           iWR Settings Tab                                 │
@@ -1056,6 +1329,7 @@ function iNIF.CreateOptionsPanel()
             Print(Colors.Red .. L["ErroriWRNotFound"])
         end
     end)
+    local iWRInstalledHeight = -y + 48
 
     -- Create PROMO variant frame (always created, hidden initially)
     local iWRPromoFrame = CreateFrame("Frame", nil, iWRContent)
@@ -1076,6 +1350,7 @@ function iNIF.CreateOptionsPanel()
     iWRPromoLink, y = CreateInfoText(iWRPromoFrame,
         L["IWRPromoLink"],
         y, "GameFontDisableSmall")
+    iWRContent:SetHeight(math.max(iWRInstalledHeight, -y + 20))
 
     -- ╭────────────────────────────────────────────────────────────────────────────╮
     -- │                           iRC Settings Tab                                 │
@@ -1108,9 +1383,11 @@ function iNIF.CreateOptionsPanel()
             Print(Colors.Red .. L["ErroriRCNotFound"])
             return
         end
-        settingsFrame:Hide()
         open("settings")
+        local frame = _G.iRCSettingsFrame
+        if frame and frame:IsShown() then settingsFrame:Hide() end
     end)
+    local iRCInstalledHeight = -y + 48
 
     -- Create PROMO variant frame (always created, hidden initially)
     local iRCPromoFrame = CreateFrame("Frame", nil, iRCContent)
@@ -1131,6 +1408,7 @@ function iNIF.CreateOptionsPanel()
     iRCPromoLink, y = CreateInfoText(iRCPromoFrame,
         L["IRCPromoLink"],
         y, "GameFontDisableSmall")
+    iRCContent:SetHeight(math.max(iRCInstalledHeight, -y + 20))
 
     -- ╭────────────────────────────────────────────────────────────────────────────╮
     -- │                      iST Settings Tab                                     │
@@ -1138,6 +1416,7 @@ function iNIF.CreateOptionsPanel()
     local iSTInstalledFrame = CreateFrame("Frame", nil, iSTContent)
     iSTInstalledFrame:SetAllPoints(iSTContent)
     iSTInstalledFrame:Hide()
+    local iSTInstalledHeight
     do
         y = -10
         _, y = CreateSectionHeader(iSTInstalledFrame, L["ISTSettingsHeader"], y)
@@ -1159,6 +1438,7 @@ function iNIF.CreateOptionsPanel()
                 settingsFrame:Hide()
             end
         end)
+        iSTInstalledHeight = -y + 48
     end
 
     local iSTPromoFrame = CreateFrame("Frame", nil, iSTContent)
@@ -1172,6 +1452,7 @@ function iNIF.CreateOptionsPanel()
         y = y - 4
         local iSTPromoLink
         iSTPromoLink, y = CreateInfoText(iSTPromoFrame, L["ISTPromoLink"], y, "GameFontDisableSmall")
+        iSTContent:SetHeight(math.max(iSTInstalledHeight, -y + 20))
     end
 
     -- ╭────────────────────────────────────────────────────────────────────────────╮
@@ -1203,15 +1484,7 @@ function iNIF.CreateOptionsPanel()
 
     -- Refresh checkboxes and toggle addon frames when shown
     settingsFrame:HookScript("OnShow", function()
-        -- Close other addon settings panels
-        local iRCFrame = _G["iRCSettingsFrame"]
-        if iRCFrame and iRCFrame:IsShown() then iRCFrame:Hide() end
-
-        local iWRFrame = _G.iWR and _G.iWR.SettingsFrame
-        if iWRFrame and iWRFrame:IsShown() then iWRFrame:Hide() end
-
-        local iSTFrame = _G["iSTSettingsFrame"]
-        if iSTFrame and iSTFrame:IsShown() then iSTFrame:Hide() end
+        iNIF.CloseOtherAddonMenus()
 
         -- Refresh checkboxes
         for key, cb in pairs(checkboxRefs) do
@@ -1219,6 +1492,7 @@ function iNIF.CreateOptionsPanel()
                 cb:SetChecked(iNIFDB[key])
             end
         end
+        RefreshNinjaAlert()
 
         -- Deferred addon detection (guaranteed loaded by now)
         local iWRLoaded = C_AddOns.IsAddOnLoaded("iWillRemember")
@@ -1249,10 +1523,95 @@ function iNIF.CreateOptionsPanel()
 
         -- Refresh disenchant history when settings open
         if iNIF.RefreshEnchanterHistory then iNIF.RefreshEnchanterHistory() end
-
-        -- Refresh QuickLoot list when settings open
-        if iNIF.RefreshQuickLootList then iNIF.RefreshQuickLootList() end
     end)
 
     return stubPanel
+end
+
+-- Update the version and highlights together when preparing a new announcement.
+local WHATS_NEW_VERSION = "0.6.1"
+
+local function WhatsNewCombatLocked()
+    return iNIF.InCombat or (InCombatLockdown and InCombatLockdown())
+end
+
+local function CreateWhatsNewPanel()
+    local frame = CreateFrame("Frame", "iNIFWhatsNewFrame", UIParent, BACKDROP_TEMPLATE)
+    frame:Hide()
+    frame:SetWidth(500)
+    frame:SetPoint("CENTER", UIParent, "CENTER")
+    frame:SetFrameStrata("DIALOG")
+    frame:SetToplevel(true)
+    frame:SetClampedToScreen(true)
+    frame:SetMovable(true)
+    frame:EnableMouse(true)
+    frame:RegisterForDrag("LeftButton")
+    frame:SetScript("OnDragStart", frame.StartMoving)
+    frame:SetScript("OnDragStop", frame.StopMovingOrSizing)
+    StyleSettingsSurface(frame)
+    table.insert(UISpecialFrames, frame:GetName())
+
+    local icon = frame:CreateTexture(nil, "ARTWORK")
+    icon:SetSize(34, 34)
+    icon:SetPoint("TOPLEFT", frame, "TOPLEFT", 16, -13)
+    icon:SetTexture("Interface\\AddOns\\iNeedIfYouNeed\\Images\\Logo_iNIF")
+
+    local title = frame:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
+    title:SetPoint("TOPLEFT", icon, "TOPRIGHT", 10, -2)
+    title:SetText(string.format(L["WhatsNewTitle"], WHATS_NEW_VERSION))
+
+    local intro = frame:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
+    intro:SetPoint("TOPLEFT", title, "BOTTOMLEFT", 0, -5)
+    intro:SetText(L["WhatsNewIntro"])
+
+    local rule = frame:CreateTexture(nil, "ARTWORK")
+    rule:SetHeight(1)
+    rule:SetPoint("TOPLEFT", frame, "TOPLEFT", 16, -61)
+    rule:SetPoint("TOPRIGHT", frame, "TOPRIGHT", -16, -61)
+    rule:SetColorTexture(1, 0.59, 0.09, 0.5)
+
+    local y = -74
+    for _, key in ipairs({ "WhatsNewTracker", "WhatsNewRolls", "WhatsNewShare", "WhatsNewSettings" }) do
+        local heading = frame:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+        heading:SetPoint("TOPLEFT", frame, "TOPLEFT", 25, y)
+        heading:SetText(L[key .. "Title"])
+        local _, nextY = CreateInfoText(frame, L[key], y - 18, "GameFontHighlight")
+        y = nextY - 8
+    end
+    frame:SetHeight(-y + 45)
+
+    local settingsButton = CreateFrame("Button", nil, frame, BACKDROP_TEMPLATE)
+    settingsButton:SetSize(150, 28)
+    settingsButton:SetPoint("BOTTOMLEFT", frame, "BOTTOMLEFT", 16, 16)
+    StyleSettingsButton(settingsButton)
+    settingsButton:SetText(L["TooltipOpenSettings"])
+    settingsButton:SetScript("OnClick", function()
+        if WhatsNewCombatLocked() then return end
+        frame:Hide()
+        if not iNIF.SettingsFrame then iNIF.CreateOptionsPanel() end
+        iNIF.SettingsFrame:Show()
+    end)
+
+    local dismissButton = CreateFrame("Button", nil, frame, BACKDROP_TEMPLATE)
+    dismissButton:SetSize(110, 28)
+    dismissButton:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", -16, 16)
+    StyleSettingsButton(dismissButton)
+    dismissButton:SetText(L["WhatsNewDismiss"])
+    dismissButton:SetScript("OnClick", function() frame:Hide() end)
+
+    frame:SetScript("OnHide", function()
+        if not WhatsNewCombatLocked() then iNIFDB.whatsNewSeenVersion = WHATS_NEW_VERSION end
+    end)
+    return frame
+end
+
+function iNIF.OpenWhatsNew()
+    if WhatsNewCombatLocked() then return false end
+    if not iNIF.WhatsNewFrame then iNIF.WhatsNewFrame = CreateWhatsNewPanel() end
+    iNIF.WhatsNewFrame:Show()
+    return true
+end
+
+function iNIF.MaybeShowWhatsNew()
+    if iNIFDB.whatsNewSeenVersion ~= WHATS_NEW_VERSION then iNIF.OpenWhatsNew() end
 end

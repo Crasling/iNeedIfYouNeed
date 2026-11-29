@@ -2,6 +2,18 @@
  iNeedIfYouNeed - Changelog
 ================================================================================
 
+v0.6.1 - Dungeon Roll Tracker
+--------------------------------------------------------------------------------
+[ADDED] Review sortable player stats, average rolls, roll highlights, and loot winners from your last 10 dungeon runs per character.
+[ADDED] Hover Need, Greed, or Pass to see who chose it, with class colors and group roles where available.
+[ADDED] Share loot winners, player stats, or roll highlights from a dungeon run in chat, including Say and Whisper.
+[ADDED] What's New opens once per account and can be reopened from About or with /inif new.
+[CHANGED] Open the Roll Tracker with a minimap left-click or /inif tracker. Right-click toggles settings and Shift-left-click toggles iNIF.
+[IMPROVED] Settings are searchable, and Alerts and Chat Output have their own pages.
+[IMPROVED] Drag items into QuickLoot, inspect saved item links, and edit rules directly. The Toggle action is now called Monitor.
+[FIXED] Monitored rolls count passes and can Greed once all other eligible players have chosen.
+[FIXED] Identical drops keep separate counts and history when WoW can identify each copy.
+
 v0.5.4 - Loot Roll Windows and Settings
 --------------------------------------------------------------------------------
 [FIXED] Hidden loot roll windows no longer block clicks or camera movement while iNIF monitors the roll.

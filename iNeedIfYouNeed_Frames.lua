@@ -26,22 +26,63 @@ local Print = function(...) return iNIF.Print(...) end
 local CountTable = function(...) return iNIF.CountTable(...) end
 local UpdateAllCheckboxes = iNIF.UpdateAllCheckboxes
 
--- Match Blizzard's localized loot strings used by the Forever client.
+local function StripLootPrefix(text)
+    text = text:gsub("^|HlootHistory:[^|]*|h[^|]*|h:%s*", "")
+        :gsub("^|Hchannel:[^|]*|h[^|]*|h:%s*", "")
+    local label, rest = text:match("^%[([^%]]+)%]:%s*(.*)$")
+    if label and (label == "Loot" or label == _G.LOOT) then return rest end
+    return text
+end
+
+-- Preserve all loot arguments, including stack sizes, in format order.
+local unpack = unpack or table.unpack
+local lootFormats = {}
+local function CompileLootFormat(formatString)
+    local stringMarker = "\001"
+    local numberMarker = "\002"
+    local arguments = {}
+    local positional = false
+    local pattern = StripLootPrefix(formatString):gsub("%%(%d*)%$?([sd])", function(position, specifier)
+        local index = tonumber(position)
+        positional = positional or index ~= nil
+        arguments[#arguments + 1] = index or #arguments + 1
+        return specifier == "d" and numberMarker or stringMarker
+    end)
+    if #arguments == 0 then return false end
+    pattern = pattern:gsub("([%(%)%.%%%+%-%*%?%[%]%^%$])", "%%%1")
+    pattern = pattern:gsub(stringMarker, "(.-)")
+    pattern = "^" .. pattern:gsub(numberMarker, "(%%d+)") .. "$"
+    local format = { pattern = pattern }
+    if positional then
+        local sorted = { unpack(arguments) }
+        table.sort(sorted)
+        format.arguments = arguments
+        format.sorted = sorted
+    end
+    return format
+end
+
 local function MatchGlobalFormat(message, formatString)
     if type(message) ~= "string" or type(formatString) ~= "string" then return nil end
     if not iNIF.IsSafeValue(message) or not iNIF.IsSafeValue(formatString) then return nil end
-    local stringMarker = "\001"
-    local numberMarker = "\002"
-    local pattern = formatString:gsub("%%[%d%$]*s", stringMarker)
-    pattern = pattern:gsub("%%[%d%$]*d", numberMarker)
-    pattern = pattern:gsub("([%(%)%.%%%+%-%*%?%[%]%^%$])", "%%%1")
-    pattern = pattern:gsub(stringMarker, "(.-)")
-    pattern = pattern:gsub(numberMarker, "(%%d+)")
-    return message:match("^" .. pattern .. "$")
-end
+    local format = lootFormats[formatString]
+    if format == nil then
+        format = CompileLootFormat(formatString)
+        lootFormats[formatString] = format
+    end
+    if not format then return nil end
+    if not format.arguments then return message:match(format.pattern) end
 
-local function LootItemsMatch(firstItem, secondItem)
-    return iNIF.LootRollItemsMatch(firstItem, secondItem)
+    local captures = { message:match(format.pattern) }
+    if not captures[1] then return nil end
+    local valuesByPosition = {}
+    for index, position in ipairs(format.arguments) do
+        valuesByPosition[position] = captures[index]
+    end
+    for index, position in ipairs(format.sorted) do
+        captures[index] = valuesByPosition[position]
+    end
+    return unpack(captures)
 end
 
 local function ResolveLootPlayerName(name)
@@ -53,18 +94,20 @@ local function ResolveLootPlayerName(name)
     return cleanName
 end
 
-local function HasActiveRollForItem(itemLink)
-    for _, roll in pairs(activeRolls) do
-        if roll and not roll.processed and LootItemsMatch(itemLink, roll.itemLink) then
-            return true
-        end
+local function MatchLocalizedChoice(message, otherFormat, selfFormat)
+    local itemLink = MatchGlobalFormat(message, selfFormat)
+    if itemLink then
+        return iNIF.GetUnitPlayerName("player"), itemLink
     end
-    return false
+    local playerName
+    playerName, itemLink = MatchGlobalFormat(message, otherFormat)
+    playerName = ResolveLootPlayerName(playerName)
+    if playerName and itemLink then
+        return playerName, itemLink
+    end
 end
 
--- Forever's roll-selection and roll-result global strings can overlap. Accept
--- a parsed selection only when it names a current group member and live item.
-local function MatchRollSelection(message, formatString, action)
+local function MatchRollSelection(message, action, otherFormat, selfFormat)
     local selfItem = message:match("^You%s+have selected " .. action .. " for:%s*(.+)$")
     if selfItem then
         return iNIF.GetUnitPlayerName("player"), selfItem
@@ -75,13 +118,7 @@ local function MatchRollSelection(message, formatString, action)
         return ResolveLootPlayerName(playerName), itemLink
     end
 
-    playerName, itemLink = MatchGlobalFormat(message, formatString)
-    playerName = ResolveLootPlayerName(playerName)
-    if not playerName or not itemLink or not iNIF.GetGroupMember(playerName)
-        or not HasActiveRollForItem(itemLink) then
-        return nil
-    end
-    return playerName, itemLink
+    return MatchLocalizedChoice(message, otherFormat, selfFormat)
 end
 
 local function MatchPassSelection(message)
@@ -90,50 +127,43 @@ local function MatchPassSelection(message)
         return ResolveLootPlayerName(playerName), itemLink
     end
 
-
-    playerName, itemLink = MatchGlobalFormat(message, _G.LOOT_ROLL_PASSED)
-    playerName = ResolveLootPlayerName(playerName)
-    if not playerName or not itemLink or not iNIF.GetGroupMember(playerName)
-        or not HasActiveRollForItem(itemLink) then
-        return nil
-    end
-    return playerName, itemLink
-end
-
-local function PruneCompletedRolls()
-    local completedRolls = iNIF.recentlyCompletedRolls
-    local now = GetTime()
-    for index = #completedRolls, 1, -1 do
-        if now - completedRolls[index].endTime > 15 then
-            table.remove(completedRolls, index)
-        end
-    end
+    playerName, itemLink = MatchLocalizedChoice(message, _G.LOOT_ROLL_PASSED, _G.LOOT_ROLL_PASSED_SELF)
+    if playerName then return playerName, itemLink end
+    playerName, itemLink = MatchLocalizedChoice(message, _G.LOOT_ROLL_PASSED_AUTO, _G.LOOT_ROLL_PASSED_SELF_AUTO)
+    if playerName then return playerName, itemLink end
+    return MatchLocalizedChoice(message, _G.LOOT_ROLL_PASSED_AUTO_FEMALE)
 end
 
 -- The winner chat message may arrive after CANCEL_LOOT_ROLL. Retain completed
--- rolls briefly so the Luck Tracker can always record the result exactly once.
+-- rolls briefly so the tracker can record late results.
 local function TrackLootRollWin(playerName, itemLink)
     if not iNIFDB.rollTracker then return false end
+    local roll = iNIF.FindTrackedLootRoll(itemLink)
+    if not roll then return false end
+    return iNIF.TrackRollWin(roll, playerName, itemLink)
+end
 
-    local function TrackForRoll(roll)
-        if not roll or roll.trackerWinnerRecorded or roll.ambiguousItem then return false end
-        if not LootItemsMatch(roll.itemLink, itemLink) then return false end
-
-        roll.trackerWinnerRecorded = true
-        iNIF.TrackRollWin(playerName, itemLink)
+local function TrackChatRollResult(message, choice, kind)
+    local score, itemLink, playerName = MatchGlobalFormat(message, _G["LOOT_ROLL_ROLLED_" .. kind])
+    if not score and choice == "need" then
+        score, itemLink, playerName = MatchGlobalFormat(message, _G.LOOT_ROLL_ROLLED_NEED_ROLE_BONUS)
+    end
+    if score then
+        iNIF.TrackLootDice(ResolveLootPlayerName(playerName), itemLink, choice, tonumber(score))
         return true
     end
 
-    for _, roll in pairs(activeRolls) do
-        if TrackForRoll(roll) then return true end
+    playerName, score, itemLink = MatchGlobalFormat(message, _G["LOOT_ROLL_WON_NO_SPAM_" .. kind])
+    if not score then
+        score, itemLink = MatchGlobalFormat(message, _G["LOOT_ROLL_YOU_WON_NO_SPAM_" .. kind])
+        if score then playerName = iNIF.GetUnitPlayerName("player") end
     end
-
-    PruneCompletedRolls()
-    for index = #iNIF.recentlyCompletedRolls, 1, -1 do
-        if TrackForRoll(iNIF.recentlyCompletedRolls[index].roll) then return true end
+    if score then
+        playerName = ResolveLootPlayerName(playerName)
+        iNIF.TrackLootDice(playerName, itemLink, choice, tonumber(score))
+        TrackLootRollWin(playerName, itemLink)
+        return true
     end
-
-    return false
 end
 
 -- ╭────────────────────────────────────────────────────────────────────────────────╮
@@ -193,6 +223,7 @@ local function OnEvent(self, event, ...)
         -- Create options panel after everything is loaded
         C_Timer.After(0.5, function()
             iNIF.CreateOptionsPanel()
+            iNIF.MaybeShowWhatsNew()
         end)
 
         -- Create timer window (hide unless debug mode or user wants to see it)
@@ -203,11 +234,14 @@ local function OnEvent(self, event, ...)
             end
         end)
 
-    elseif event == "GROUP_ROSTER_UPDATE" then
-        iNIF.RefreshGroupRoster()
+    elseif event == "ROLE_CHANGED_INFORM" then
+        local changedName, _, _, newRole = ...
+        iNIF.RefreshTrackedRollRoles(iNIF.RefreshGroupRoster(changedName, newRole))
+    elseif event == "GROUP_ROSTER_UPDATE" or event == "PLAYER_ROLES_ASSIGNED" or event == "PLAYER_REGEN_ENABLED" then
+        iNIF.RefreshTrackedRollRoles(iNIF.RefreshGroupRoster())
 
     elseif event == "START_LOOT_ROLL" then
-        local rollID, rollTime = ...
+        local rollID, rollTime, lootHandle = ...
         if type(rollID) ~= "number" or type(rollTime) ~= "number" then return end
         if not iNIF.IsSafeValue(rollID) or not iNIF.IsSafeValue(rollTime) then return end
         iNIF:DebugMsg("START_LOOT_ROLL: " .. tostring(rollID))
@@ -234,71 +268,47 @@ local function OnEvent(self, event, ...)
         iNIF:DebugMsg("START_LOOT_ROLL got item info: name=" .. tostring(name) .. ", itemLink=" .. tostring(itemLink) .. ", quality=" .. tostring(quality))
 
         -- QuickLoot check
-        local qlAutoToggle = false
-        if name and iNIFCharDB and iNIFCharDB.quickLoot and iNIFCharDB.quickLoot[name] ~= nil then
-            local qlAction = iNIFCharDB.quickLoot[name]
-            if qlAction == 3 then
-                -- Auto Toggle: let the normal flow continue, flag for checkbox auto-check
-                qlAutoToggle = true
-                iNIF:DebugMsg("QuickLoot: Auto Toggle mode for " .. tostring(name), 3)
-            else
-                -- Instant roll (Need/Greed/Pass)
-                local actionName = qlAction == 1 and "Need" or qlAction == 2 and "Greed" or "Pass"
-                RollOnLoot(rollID, qlAction)
-                print(L["PrintPrefix"] .. string.format(L["QuickLootAutoRoll"], actionName, itemLink or name))
-                iNIF:DebugMsg("QuickLoot: Rolled " .. actionName .. " on " .. tostring(name), 3)
-                return
-            end
+        local qlAction = name and iNIFCharDB.quickLoot[name]
+        if qlAction ~= nil and not iNIFCharDB.quickLootLinks[name] and iNIF.ParseQuickLootItemLink(itemLink) then
+            iNIFCharDB.quickLootLinks[name] = itemLink
         end
-
-        -- Count eligible players (connected + visible = in the dungeon/nearby)
-        -- Players who are offline or in a different zone won't roll, so don't count them
-        local eligibleCount = 0
-        iNIF.RefreshGroupRoster()
-        local totalMembers = GetNumGroupMembers()
-        for i = 1, totalMembers do
-            local unitID
-            if IsInRaid() then
-                unitID = "raid" .. i
-            else
-                if i < totalMembers then
-                    unitID = "party" .. i
-                else
-                    unitID = "player"
-                end
-            end
-            if unitID ~= "player" and not UnitIsUnit(unitID, "player") then
-                if UnitExists(unitID) and UnitIsConnected(unitID) and UnitIsVisible(unitID) then
-                    eligibleCount = eligibleCount + 1
-                end
-            end
-        end
-        iNIF:DebugMsg("Eligible players for roll: " .. eligibleCount .. " out of " .. (totalMembers - 1) .. " group members")
+        local qlAutoToggle = qlAction == 3
+        local qlInstant = qlAction ~= nil and not qlAutoToggle
+        if qlAutoToggle then iNIF:DebugMsg("QuickLoot: Auto Toggle mode for " .. tostring(name), 3) end
 
         -- Forever supplies the roll duration in milliseconds with the event.
         local rollDuration = rollTime / 1000
         activeRolls[rollID] = {
             startTime = GetTime(),
             initialDuration = rollDuration,
+            lootHandle = iNIF.IsSafeValue(lootHandle) and type(lootHandle) == "number" and lootHandle or nil,
             needDetected = false,
             neededBy = nil,
-            processed = false,
+            processed = qlInstant,
             itemLink = itemLink or name or "Unknown Item",
+            itemCount = iNIF.IsSafeValue(count) and type(count) == "number" and count > 1 and count or nil,
             itemQuality = quality or 0,  -- 0=Poor, 1=Common, 2=Uncommon, 3=Rare, 4=Epic
             checkboxEnabled = false,  -- Will be set to true when user clicks Greed with checkbox
             greedClicked = false,     -- Track if user has clicked Greed
-            greedRolls = {},          -- Track who has greeded: {playerName = true}
-            passRolls = {},           -- Track who has passed: {playerName = true}
             iNIFGreeds = {},          -- Track iNIF users who greeded with checkbox: {playerName = true}
             iNIFCommSent = false,     -- Track if we sent our comm message
             enchanterNeedSent = false, -- Track if Enchanter Mode already Needed this item
             ourDecisionTime = nil,     -- Time when WE clicked Greed+checkbox
-            eligibleCount = eligibleCount,  -- How many players can actually roll (connected + visible)
             quickLootAutoToggle = qlAutoToggle,  -- QuickLoot Auto Toggle: pre-check checkbox
-            needCount = 0,   -- Running tally of Need presses
-            greedCount = 0,  -- Running tally of Greed presses
-            passCount = 0,   -- Running tally of Pass presses
         }
+
+        if qlInstant then
+            if iNIFDB.rollTracker then
+                iNIF.PrepareLootRoll(rollID)
+            else
+                activeRolls[rollID] = nil
+            end
+            local actionName = qlAction == 1 and "Need" or qlAction == 2 and "Greed" or "Pass"
+            RollOnLoot(rollID, qlAction)
+            print(L["PrintPrefix"] .. string.format(L["QuickLootAutoRoll"], actionName, itemLink or name))
+            iNIF:DebugMsg("QuickLoot: Rolled " .. actionName .. " on " .. tostring(name), 3)
+            return
+        end
 
         iNIF.PrepareLootRoll(rollID)
         iNIF:DebugMsg("Started timer for rollID: " .. rollID .. ", stored itemLink: " .. tostring(activeRolls[rollID].itemLink) .. ", duration: " .. string.format("%.1fs", rollDuration))
@@ -313,6 +323,7 @@ local function OnEvent(self, event, ...)
                 if frame and frame:IsShown() then
                     local frameRollID = frame.rollID
                     if frameRollID == rollID then
+                        roll.frame = frame
                         if frame.iNIF_HiddenRoll and frame.iNIF_HiddenRoll.rollID ~= rollID then
                             iNIF.RestoreLootRollFrame(frame)
                         end
@@ -332,10 +343,6 @@ local function OnEvent(self, event, ...)
                             if frame.iNIF_Checkbox.UpdateMode then
                                 frame.iNIF_Checkbox.UpdateMode()
                             end
-                            -- Reset roll count labels for the new roll
-                            if frame.iNIF_NeedCount then frame.iNIF_NeedCount:SetText("0") end
-                            if frame.iNIF_GreedCount then frame.iNIF_GreedCount:SetText("0") end
-                            if frame.iNIF_PassCount then frame.iNIF_PassCount:SetText("0") end
                         else
                             iNIF.EnhanceRollFrame(frame, rollID)
                         end
@@ -365,14 +372,10 @@ local function OnEvent(self, event, ...)
         local rollID = ...
         if type(rollID) ~= "number" or not iNIF.IsSafeValue(rollID) then return end
         iNIF:DebugMsg("CANCEL_LOOT_ROLL: " .. tostring(rollID))
-        if activeRolls[rollID] then
-            PruneCompletedRolls()
-            table.insert(iNIF.recentlyCompletedRolls, {
-                roll = activeRolls[rollID],
-                endTime = GetTime(),
-            })
-            activeRolls[rollID] = nil
-        end
+        iNIF.CompleteLootRoll(rollID)
+
+    elseif event == "LOOT_HISTORY_UPDATE_DROP" then
+        iNIF.TrackLootHistoryDrop(...)
 
     elseif event == "CHAT_MSG_LOOT" or event == "CHAT_MSG_SYSTEM" then
         -- Don't process if addon is disabled
@@ -383,17 +386,10 @@ local function OnEvent(self, event, ...)
         local message = ...
         if type(message) ~= "string" or not iNIF.IsSafeValue(message) then return end
 
-        -- Strip either a plain or hyperlink-wrapped channel prefix.
-        local cleanMessage = message
-        local linkedPrefixEnd = cleanMessage:find("|h:", 1, true)
-        if linkedPrefixEnd then
-            cleanMessage = cleanMessage:sub(linkedPrefixEnd + 3):gsub("^%s*", "")
-        else
-            cleanMessage = cleanMessage:gsub("^%[[^%]]+%]:%s*", "")
-        end
+        local cleanMessage = StripLootPrefix(message)
 
         local playerName, itemLink = MatchRollSelection(
-            cleanMessage, _G.LOOT_ROLL_ROLLED_NEED, "Need")
+            cleanMessage, "Need", _G.LOOT_ROLL_NEED, _G.LOOT_ROLL_NEED_SELF)
         if playerName and itemLink then
             iNIF:DebugMsg(event .. ": " .. playerName .. " needed " .. itemLink)
             iNIF.OnNeedDetected(playerName, itemLink)
@@ -401,7 +397,7 @@ local function OnEvent(self, event, ...)
         end
 
         playerName, itemLink = MatchRollSelection(
-            cleanMessage, _G.LOOT_ROLL_ROLLED_GREED, "Greed")
+            cleanMessage, "Greed", _G.LOOT_ROLL_GREED, _G.LOOT_ROLL_GREED_SELF)
         if playerName and itemLink then
             iNIF:DebugMsg(event .. ": " .. playerName .. " greeded " .. itemLink)
             iNIF.OnGreedDetected(playerName, itemLink)
@@ -414,6 +410,9 @@ local function OnEvent(self, event, ...)
             iNIF.OnPassDetected(playerName, itemLink)
             return
         end
+
+        if TrackChatRollResult(cleanMessage, "need", "NEED")
+            or TrackChatRollResult(cleanMessage, "greed", "GREED") then return end
 
         -- Forever announces the winner before the normal loot receipt.
         local winnerName, winningItem = cleanMessage:match("^(.-)%s+won:%s*(.+)$")
@@ -500,10 +499,12 @@ local function OnEvent(self, event, ...)
         end
 
     elseif event == "PLAYER_ENTERING_WORLD" then
+        iNIF.UpdateDungeonRollRun()
         local isLogin, isReload = ...
         if not isLogin and not isReload then
             local inInstance, instanceType = IsInInstance()
-            if inInstance and (instanceType == "party" or instanceType == "raid") then
+            if iNIF.IsSafeValue(inInstance) and iNIF.IsSafeValue(instanceType) and inInstance
+                and (instanceType == "party" or instanceType == "raid") then
                 local status
                 if not iNIFDB.enabled then
                     status = L["StatusDisabled"]
@@ -529,8 +530,12 @@ RegisterForeverEvent("ADDON_LOADED")
 RegisterForeverEvent("PLAYER_LOGIN")
 RegisterForeverEvent("PLAYER_ENTERING_WORLD")
 RegisterForeverEvent("GROUP_ROSTER_UPDATE")
+RegisterForeverEvent("PLAYER_ROLES_ASSIGNED")
+RegisterForeverEvent("ROLE_CHANGED_INFORM")
+RegisterForeverEvent("PLAYER_REGEN_ENABLED")
 RegisterForeverEvent("START_LOOT_ROLL")
 RegisterForeverEvent("CANCEL_LOOT_ROLL")
+RegisterForeverEvent("LOOT_HISTORY_UPDATE_DROP")
 RegisterForeverEvent("CHAT_MSG_LOOT")
 RegisterForeverEvent("CHAT_MSG_SYSTEM")
 RegisterForeverEvent("CONFIRM_LOOT_ROLL")
@@ -993,174 +998,6 @@ function iNIF.ToggleSplitWindow()
 end
 
 -- ╭────────────────────────────────────────────────────────────────────────────────╮
--- │                           Luck Meter Window                                   │
--- ╰────────────────────────────────────────────────────────────────────────────────╯
-
-function iNIF.CreateLuckMeterWindow()
-    local frame = CreateFrame("Frame", "iNIFLuckMeter", UIParent, "BackdropTemplate")
-    frame:SetSize(280, 200)
-    frame:SetPoint("CENTER", UIParent, "CENTER", -200, 0)
-    frame:SetBackdrop({
-        bgFile = "Interface\\DialogFrame\\UI-DialogBox-Background",
-        edgeFile = "Interface\\DialogFrame\\UI-DialogBox-Border",
-        tile = true, tileSize = 32, edgeSize = 32,
-        insets = {left = 11, right = 12, top = 12, bottom = 11},
-    })
-    frame:SetBackdropColor(0, 0, 0, 0.95)
-    frame:SetBackdropBorderColor(1, 0.59, 0.09, 1)
-    -- Keep the movable tracker above the normal HUD without covering
-    -- full-screen Blizzard panels such as the world map.
-    frame:SetFrameStrata("MEDIUM")
-    frame:SetMovable(true)
-    frame:EnableMouse(true)
-    frame:SetClampedToScreen(true)
-    frame:RegisterForDrag("LeftButton")
-    frame:SetScript("OnDragStart", function(self) self:StartMoving() end)
-    frame:SetScript("OnDragStop", function(self) self:StopMovingOrSizing() end)
-    frame:Hide()
-
-    -- Title
-    local title = frame:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
-    title:SetPoint("TOP", frame, "TOP", 0, -14)
-    title:SetText(Colors.iNIF .. (L["RollTrackerTitle"] or "Roll Luck Tracker"))
-
-    -- Close button
-    local closeBtn = CreateFrame("Button", nil, frame, "UIPanelCloseButton")
-    closeBtn:SetPoint("TOPRIGHT", frame, "TOPRIGHT", -5, -5)
-    closeBtn:SetSize(24, 24)
-    closeBtn:SetScript("OnClick", function() frame:Hide() end)
-
-    -- Content area
-    local content = CreateFrame("Frame", nil, frame)
-    content:SetPoint("TOPLEFT", frame, "TOPLEFT", 15, -40)
-    content:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", -15, 15)
-
-    frame.rows = {}
-
-    frame.Refresh = function()
-        -- Clear old rows
-        for _, row in pairs(frame.rows) do
-            if row.text then row.text:Hide() end
-            if row.bar then row.bar:Hide() end
-            if row.barBg then row.barBg:Hide() end
-        end
-
-        local yOfs = 0
-        local count = 0
-        local players = iNIF.rollTracker.players
-
-        if not players or not next(players) then
-            count = count + 1
-            if not frame.rows[count] then frame.rows[count] = {} end
-            if not frame.rows[count].text then
-                frame.rows[count].text = content:CreateFontString(nil, "OVERLAY", "GameFontDisable")
-                frame.rows[count].text:SetWidth(240)
-                frame.rows[count].text:SetJustifyH("LEFT")
-            end
-            frame.rows[count].text:SetPoint("TOPLEFT", content, "TOPLEFT", 0, yOfs)
-            frame.rows[count].text:SetText(L["RollTrackerEmpty"] or "No rolls tracked yet this session.")
-            frame.rows[count].text:Show()
-            return
-        end
-
-        -- Sort players by wins (descending)
-        local sorted = {}
-        for _, data in pairs(players) do
-            table.insert(sorted, { name = data.name or "Unknown", wins = data.wins, rolls = data.rolls })
-        end
-        table.sort(sorted, function(a, b) return a.wins > b.wins end)
-
-        -- Header
-        count = count + 1
-        if not frame.rows[count] then frame.rows[count] = {} end
-        if not frame.rows[count].text then
-            frame.rows[count].text = content:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
-            frame.rows[count].text:SetWidth(240)
-            frame.rows[count].text:SetJustifyH("LEFT")
-        end
-        frame.rows[count].text:SetPoint("TOPLEFT", content, "TOPLEFT", 0, yOfs)
-        frame.rows[count].text:SetText(Colors.Yellow .. "Player" .. Colors.Reset .. string.rep(" ", 18) .. (L["RollTrackerWins"] or "Wins") .. " / " .. (L["RollTrackerRolls"] or "Rolls"))
-        frame.rows[count].text:Show()
-        yOfs = yOfs - 18
-
-        local barWidth = 80
-
-        for _, entry in ipairs(sorted) do
-            count = count + 1
-            if not frame.rows[count] then frame.rows[count] = {} end
-
-            -- Text: "PlayerName  W/R"
-            if not frame.rows[count].text then
-                frame.rows[count].text = content:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-                frame.rows[count].text:SetWidth(150)
-                frame.rows[count].text:SetJustifyH("LEFT")
-            end
-            frame.rows[count].text:SetPoint("TOPLEFT", content, "TOPLEFT", 0, yOfs)
-            frame.rows[count].text:SetText(entry.name .. "  " .. entry.wins .. "/" .. entry.rolls)
-            frame.rows[count].text:Show()
-
-            -- Luck bar background
-            if not frame.rows[count].barBg then
-                frame.rows[count].barBg = content:CreateTexture(nil, "BACKGROUND")
-            end
-            frame.rows[count].barBg:SetSize(barWidth, 10)
-            frame.rows[count].barBg:SetPoint("TOPLEFT", content, "TOPLEFT", 155, yOfs - 2)
-            frame.rows[count].barBg:SetColorTexture(0.2, 0.2, 0.2, 0.6)
-            frame.rows[count].barBg:Show()
-
-            -- Luck bar fill
-            if not frame.rows[count].bar then
-                frame.rows[count].bar = content:CreateTexture(nil, "ARTWORK")
-            end
-            local luck = entry.rolls > 0 and (entry.wins / entry.rolls) or 0
-            local fillWidth = math.max(1, barWidth * luck)
-            frame.rows[count].bar:SetSize(fillWidth, 10)
-            frame.rows[count].bar:SetPoint("TOPLEFT", content, "TOPLEFT", 155, yOfs - 2)
-
-            -- Color: green=lucky, yellow=average, red=unlucky
-            if luck > 0.3 then
-                frame.rows[count].bar:SetColorTexture(0.2, 0.8, 0.2, 0.8) -- Green
-            elseif luck > 0.15 then
-                frame.rows[count].bar:SetColorTexture(1, 0.8, 0, 0.8) -- Yellow
-            else
-                frame.rows[count].bar:SetColorTexture(0.8, 0.2, 0.2, 0.8) -- Red
-            end
-            frame.rows[count].bar:Show()
-
-            yOfs = yOfs - 18
-        end
-
-        -- Adjust height
-        local newHeight = 55 + math.abs(yOfs)
-        if newHeight < 100 then newHeight = 100 end
-        if newHeight > 400 then newHeight = 400 end
-        frame:SetHeight(newHeight)
-    end
-
-    return frame
-end
-
--- Luck meter toggle
-function iNIF.ToggleLuckMeter()
-    if not iNIF.luckMeterWindow then
-        iNIF.luckMeterWindow = iNIF.CreateLuckMeterWindow()
-    end
-    if iNIF.luckMeterWindow:IsShown() then
-        iNIF.luckMeterWindow:Hide()
-    else
-        iNIF.luckMeterWindow:Refresh()
-        iNIF.luckMeterWindow:Show()
-    end
-end
-
--- Update luck meter (called when a win is tracked)
-function iNIF.UpdateLuckMeter()
-    if iNIF.luckMeterWindow and iNIF.luckMeterWindow:IsShown() then
-        iNIF.luckMeterWindow:Refresh()
-    end
-end
-
--- ╭────────────────────────────────────────────────────────────────────────────────╮
 -- │                              Minimap Icon                                      │
 -- ╰────────────────────────────────────────────────────────────────────────────────╯
 
@@ -1171,42 +1008,27 @@ if LDBroker and LDBIcon then
         text = "iNIF",
         icon = "Interface\\AddOns\\iNeedIfYouNeed\\Images\\Logo_iNIF",
         iconCoords = { 0.14, 0.86, 0.10, 0.82 },
-        OnClick = function(self, button)
+        OnClick = function(_, button)
             if button == "LeftButton" then
-                -- Check for Shift modifier
                 if IsShiftKeyDown() then
-                    -- Shift+Left: Show all hidden loot frames
-                    local framesShown = 0
-                    for rollID, roll in pairs(activeRolls) do
-                        if roll.checkboxEnabled and not roll.processed and iNIF.RestoreLootRollFrame(roll.frame, rollID) then
-                            framesShown = framesShown + 1
-                            iNIF:DebugMsg("Showing hidden loot frame for rollID: " .. rollID, 3) -- INFO
-                        end
-                    end
-
-                    if framesShown > 0 then
-                        local msg = framesShown == 1 and L["ShowingFramesSingular"] or L["ShowingFramesPlural"]
-                        print(string.format(msg, framesShown))
-                    else
-                        print(L["NoHiddenFrames"])
-                    end
-                else
-                    -- Regular Left: Toggle enable/disable
                     iNIFDB.enabled = not iNIFDB.enabled
-                    -- Show status message in chat
                     if iNIFDB.enabled and iNIFDB.enchanterMode then
                         Print(L["StatusEnchanterMode"])
                     else
                         Print(iNIFDB.enabled and L["StatusEnabled"] or L["StatusDisabled"])
                     end
-                    -- Update all checkboxes
                     UpdateAllCheckboxes("enabled", iNIFDB.enabled)
+                else
+                    iNIF.ToggleRollTracker()
                 end
             elseif button == "RightButton" then
-                -- Open custom settings frame
-                if iNIF.InCombat then print(L["InCombat"]) return end
-                if iNIF.SettingsFrame then
-                    iNIF.SettingsFrame:Show()
+                local settings = iNIF.SettingsFrame
+                if settings and settings:IsShown() then
+                    settings:Hide()
+                elseif iNIF.InCombat then
+                    print(L["InCombat"])
+                elseif settings then
+                    settings:Show()
                 end
             end
         end,
@@ -1214,9 +1036,9 @@ if LDBroker and LDBIcon then
             if not tooltip then return end
             tooltip:SetText(Colors.iNIF .. Title .. Colors.Green .. " v" .. Version, 1, 1, 1)
             tooltip:AddLine(" ", 1, 1, 1)
-            tooltip:AddLine(L["TooltipLeftClick"] .. L["TooltipToggleAddon"], 1, 1, 1)
-            tooltip:AddLine(L["TooltipRightClick"] .. L["TooltipOpenSettings"], 1, 1, 1)
-            tooltip:AddLine(L["TooltipShiftLeftClick"] .. L["TooltipShowFrames"], 1, 1, 1)
+            tooltip:AddLine(L["TooltipLeftClick"] .. L["RollTrackerShowButton"], 1, 1, 1)
+            tooltip:AddLine(L["TooltipRightClick"] .. L["TooltipToggleSettings"], 1, 1, 1)
+            tooltip:AddLine(L["TooltipShiftLeftClick"] .. L["TooltipToggleAddon"], 1, 1, 1)
             tooltip:AddLine(" ", 1, 1, 1)
             if iNIFDB.enchanterMode and iNIFDB.enabled then
                 tooltip:AddLine(L["TooltipStatus"] .. L["StatusEnchanterMode"], 1, 1, 1)

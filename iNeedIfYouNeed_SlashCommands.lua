@@ -36,6 +36,9 @@ SlashCmdList["iNIF"] = function(msg)
             iNIF.SettingsFrame:Show()
         end
 
+    elseif msg == "new" or msg == "news" then
+        if not iNIF.OpenWhatsNew() then print(L["InCombat"]) end
+
     elseif msg == "toggle" then
         iNIFDB.enabled = not iNIFDB.enabled
         if iNIFDB.enabled and iNIFDB.enchanterMode then
@@ -69,7 +72,7 @@ SlashCmdList["iNIF"] = function(msg)
         if iNIF.ToggleSplitWindow then iNIF.ToggleSplitWindow() end
 
     elseif msg == "luck" or msg == "tracker" then
-        if iNIF.ToggleLuckMeter then iNIF.ToggleLuckMeter() end
+        iNIF.ToggleRollTracker()
 
     elseif msg == "ninja" then
         -- Show session ninja incidents
@@ -188,6 +191,7 @@ SlashCmdList["iNIF"] = function(msg)
         print("  " .. L["SlashHelpEnchanter"])
         print("  " .. L["SlashHelpSplit"])
         print("  " .. L["SlashHelpLuck"])
+        print("  " .. L["SlashHelpWhatsNew"])
         print("  " .. L["SlashHelpNinja"])
         print("  " .. L["SlashHelpQuickLoot"])
         print("  " .. L["SlashHelpDebug"])
