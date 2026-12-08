@@ -19,6 +19,7 @@ local Colors = iNIF.Colors
 local Title = iNIF.Title
 local Version = iNIF.Version
 local activeRolls = iNIF.activeRolls
+local quickLootBinds = {}
 local AceComm = iNIF.AceComm
 local LDBroker = iNIF.LDBroker
 local LDBIcon = iNIF.LDBIcon
@@ -244,6 +245,7 @@ local function OnEvent(self, event, ...)
         local rollID, rollTime, lootHandle = ...
         if type(rollID) ~= "number" or type(rollTime) ~= "number" then return end
         if not iNIF.IsSafeValue(rollID) or not iNIF.IsSafeValue(rollTime) then return end
+        quickLootBinds[rollID] = nil
         iNIF:DebugMsg("START_LOOT_ROLL: " .. tostring(rollID))
 
         -- Don't process if addon is disabled
@@ -259,7 +261,7 @@ local function OnEvent(self, event, ...)
         end
 
         -- Get item info immediately
-        local texture, name, count, quality = GetLootRollItemInfo(rollID)
+        local texture, name, count, quality, bindOnPickup, canNeed, canGreed = GetLootRollItemInfo(rollID)
         local itemLink = GetLootRollItemLink(rollID)
         if not iNIF.IsSafeValue(name) then name = nil end
         if not iNIF.IsSafeValue(itemLink) then itemLink = nil end
@@ -304,7 +306,31 @@ local function OnEvent(self, event, ...)
                 activeRolls[rollID] = nil
             end
             local actionName = qlAction == 1 and "Need" or qlAction == 2 and "Greed" or "Pass"
-            RollOnLoot(rollID, qlAction)
+            local canRoll
+            if qlAction == 1 then canRoll = canNeed
+            elseif qlAction == 2 then canRoll = canGreed end
+            local ruleLink = iNIFCharDB.quickLootLinks[name]
+            local pending
+            if iNIF.IsSafeValue(bindOnPickup) and (bindOnPickup == true or bindOnPickup == 1)
+                and iNIF.IsSafeValue(canRoll) and (canRoll == true or canRoll == 1)
+                and (not ruleLink or iNIF.LootItemsMatch(ruleLink, itemLink)) then
+                -- Confirmation can fire during RollOnLoot, even with tracking disabled.
+                pending = { action = qlAction, name = name, itemLink = itemLink, expiresAt = GetTime() + rollDuration }
+                quickLootBinds[rollID] = pending
+            end
+            local ok, result = pcall(RollOnLoot, rollID, qlAction)
+            if not ok or not iNIF.IsSafeValue(result) or result == false then
+                quickLootBinds[rollID] = nil
+                local roll = activeRolls[rollID]
+                if roll then roll.processed = false end
+                iNIF:DebugMsg("QuickLoot roll could not be submitted", 2)
+                return
+            end
+            if pending and quickLootBinds[rollID] == pending then
+                C_Timer.After(rollDuration, function()
+                    if quickLootBinds[rollID] == pending then quickLootBinds[rollID] = nil end
+                end)
+            end
             print(L["PrintPrefix"] .. string.format(L["QuickLootAutoRoll"], actionName, itemLink or name))
             iNIF:DebugMsg("QuickLoot: Rolled " .. actionName .. " on " .. tostring(name), 3)
             return
@@ -371,8 +397,12 @@ local function OnEvent(self, event, ...)
     elseif event == "CANCEL_LOOT_ROLL" then
         local rollID = ...
         if type(rollID) ~= "number" or not iNIF.IsSafeValue(rollID) then return end
+        quickLootBinds[rollID] = nil
         iNIF:DebugMsg("CANCEL_LOOT_ROLL: " .. tostring(rollID))
         iNIF.CompleteLootRoll(rollID)
+
+    elseif event == "CANCEL_ALL_LOOT_ROLLS" then
+        quickLootBinds = {}
 
     elseif event == "LOOT_HISTORY_UPDATE_DROP" then
         iNIF.TrackLootHistoryDrop(...)
@@ -482,6 +512,25 @@ local function OnEvent(self, event, ...)
         if not iNIF.IsSafeValue(rollID) or not iNIF.IsSafeValue(rollType) then return end
         iNIF:DebugMsg("CONFIRM_LOOT_ROLL for roll: " .. tostring(rollID))
 
+        local pending = quickLootBinds[rollID]
+        if pending then
+            if rollType ~= pending.action then return end
+            quickLootBinds[rollID] = nil
+            local ruleLink = iNIFCharDB.quickLootLinks[pending.name]
+            if not iNIFDB.enabled or GetTime() >= pending.expiresAt
+                or iNIFCharDB.quickLoot[pending.name] ~= pending.action
+                or (ruleLink and not iNIF.LootItemsMatch(ruleLink, pending.itemLink)) then return end
+            local ok, result = pcall(ConfirmLootRoll, rollID, rollType)
+            if ok and iNIF.IsSafeValue(result) and result ~= false then
+                iNIF:DebugMsg("Confirmed QuickLoot bind-on-pickup roll " .. rollID, 3)
+                if StaticPopup_Hide then
+                    -- Give the game's confirmation handler time to finish showing its dialog.
+                    C_Timer.After(0, function() StaticPopup_Hide("CONFIRM_LOOT_ROLL", rollID) end)
+                end
+            end
+            return
+        end
+
         -- Check if we have an active monitored roll
         local hasMonitoredRoll = false
         local roll = activeRolls[rollID]
@@ -499,6 +548,7 @@ local function OnEvent(self, event, ...)
         end
 
     elseif event == "PLAYER_ENTERING_WORLD" then
+        quickLootBinds = {}
         iNIF.UpdateDungeonRollRun()
         local isLogin, isReload = ...
         if not isLogin and not isReload then
@@ -535,6 +585,7 @@ RegisterForeverEvent("ROLE_CHANGED_INFORM")
 RegisterForeverEvent("PLAYER_REGEN_ENABLED")
 RegisterForeverEvent("START_LOOT_ROLL")
 RegisterForeverEvent("CANCEL_LOOT_ROLL")
+RegisterForeverEvent("CANCEL_ALL_LOOT_ROLLS")
 RegisterForeverEvent("LOOT_HISTORY_UPDATE_DROP")
 RegisterForeverEvent("CHAT_MSG_LOOT")
 RegisterForeverEvent("CHAT_MSG_SYSTEM")

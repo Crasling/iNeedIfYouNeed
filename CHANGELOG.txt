@@ -2,6 +2,11 @@
  iNeedIfYouNeed - Changelog
 ================================================================================
 
+v0.6.2 - QuickLoot & Whisper Reports
+--------------------------------------------------------------------------------
+[ADDED] QuickLoot Need and Greed rules automatically confirm bind-on-pickup group rolls.
+[FIXED] Dungeon reports sent by whisper put the heading first and wait between lines to prevent dropped messages. If sending stops, copy the remaining lines from the preview.
+
 v0.6.1 - Dungeon Roll Tracker
 --------------------------------------------------------------------------------
 [ADDED] Review sortable player stats, average rolls, roll highlights, and loot winners from your last 10 dungeon runs per character.

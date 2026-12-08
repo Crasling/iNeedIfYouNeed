@@ -156,6 +156,29 @@ local function GetReportDestinations()
     return destinations
 end
 
+-- Leave room for chat throttling by sending at most four report whispers in ten seconds.
+local WHISPER_REPORT_INTERVAL = 2.6
+local WHISPER_REPORT_TIMEOUT = 15
+
+local function PlainReportText(text)
+    return text:gsub("|H[^|]+|h(.-)|h", "%1")
+        :gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|cn[%w_]+:", ""):gsub("|r", "")
+end
+
+local function SendReportLine(line, chatType, target)
+    local sendChat = C_ChatInfo and C_ChatInfo.SendChatMessage or SendChatMessage
+    local ok, result = pcall(sendChat, line, chatType, nil, target)
+    return ok and iNIF.IsSafeValue(result) and result ~= false
+end
+
+local function ReportRecipientMatches(target, name)
+    if iNIF.PlayerNamesMatch(target, name) then return true end
+    -- Forever can append an internal realm to the recipient in the outgoing echo.
+    local clean = iNIF.CleanPlayerName(name)
+    local unqualified = clean and clean:match("^(.+)%-%S+$")
+    return unqualified ~= nil and iNIF.PlayerNamesMatch(target, unqualified)
+end
+
 local function CreateRollReportWindow(parent)
     local frame = CreateFrame("Frame", "iNIFRollReportFrame", parent, "BackdropTemplate")
     frame:SetSize(576, 360)
@@ -260,6 +283,8 @@ local function CreateRollReportWindow(parent)
     sendAccent:SetColorTexture(1, 0.65, 0.15, 0.9)
 
     local selected, partial
+    local whisperReport, reopenFailedReport
+    local nextWhisperAt = 0
     local function Layout()
         local baseHeight = #frame.lines > 1 and 360 or 288
         local extra = status:IsShown() and math.max(26, status:GetStringHeight() + 8) or 0
@@ -276,7 +301,8 @@ local function CreateRollReportWindow(parent)
 
     local function RefreshSend()
         local hasRecipient = strtrim(recipient:GetText() or "") ~= ""
-        send:SetEnabled(selected ~= nil and not partial and (selected.chatType ~= "WHISPER" or hasRecipient))
+        send:SetEnabled(selected ~= nil and not partial and not whisperReport
+            and (selected.chatType ~= "WHISPER" or hasRecipient))
     end
 
     local function SelectDestination(destination, focusRecipient)
@@ -306,8 +332,7 @@ local function CreateRollReportWindow(parent)
 
     local function RefreshPreview(first)
         local text = table.concat(frame.lines, "\n", first or 1)
-        frame.reportText = text:gsub("|H[^|]+|h(.-)|h", "%1")
-            :gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|cn[%w_]+:", ""):gsub("|r", "")
+        frame.reportText = PlainReportText(text)
         preview:SetText(frame.reportText)
         preview:SetCursorPosition(0)
         scroll:SetVerticalScroll(0)
@@ -319,8 +344,71 @@ local function CreateRollReportWindow(parent)
         SetStatus(L["RollReportCopyHint"])
     end)
 
+    local function ReportSendFailed(index, unconfirmed)
+        if index > 1 or unconfirmed then
+            partial = true
+            channel:Disable()
+            RefreshPreview(index)
+        else
+            channel:Enable()
+        end
+        local label = unconfirmed and "RollReportWhisperUnconfirmed" or "RollReportSendFailed"
+        SetStatus(string.format(L[label], index - 1), true)
+        RefreshSend()
+    end
+
+    local function StopWhisperReport()
+        whisperReport = nil
+        frame:UnregisterEvent("CHAT_MSG_WHISPER_INFORM")
+        recipient:EnableMouse(true)
+    end
+
+    local function SendNextWhisper(report)
+        if whisperReport ~= report then return end
+        local now = GetTime()
+        if now < nextWhisperAt then
+            C_Timer.After(nextWhisperAt - now, function() SendNextWhisper(report) end)
+            return
+        end
+        local index = report.sent + 1
+        nextWhisperAt = now + WHISPER_REPORT_INTERVAL
+        report.waitingFor = index
+        local accepted = SendReportLine(report.lines[index], "WHISPER", report.target)
+        if whisperReport ~= report or report.waitingFor ~= index then return end
+        if not accepted then
+            StopWhisperReport()
+            reopenFailedReport = not frame:IsShown()
+            ReportSendFailed(index, false)
+            return
+        end
+        C_Timer.After(WHISPER_REPORT_TIMEOUT, function()
+            if whisperReport ~= report or report.waitingFor ~= index then return end
+            StopWhisperReport()
+            reopenFailedReport = not frame:IsShown()
+            ReportSendFailed(index, true)
+        end)
+    end
+
+    frame:SetScript("OnEvent", function(_, _, text, name)
+        local report = whisperReport
+        local index = report and report.waitingFor
+        if not index or not iNIF.IsSafeValue(text) or type(text) ~= "string"
+            or not ReportRecipientMatches(report.target, name)
+            or strtrim(PlainReportText(text)) ~= strtrim(PlainReportText(report.lines[index])) then return end
+        report.waitingFor = nil
+        report.sent = index
+        nextWhisperAt = GetTime() + WHISPER_REPORT_INTERVAL
+        if index == #report.lines then
+            StopWhisperReport()
+            frame:Hide()
+            return
+        end
+        SetStatus(string.format(L["RollReportWhisperProgress"], index, #report.lines))
+        C_Timer.After(WHISPER_REPORT_INTERVAL, function() SendNextWhisper(report) end)
+    end)
+
     send:SetScript("OnClick", function()
-        if not selected or partial then return end
+        if not selected or partial or whisperReport then return end
         local destination
         for _, option in ipairs(GetReportDestinations()) do
             if option.chatType == selected.chatType then
@@ -337,17 +425,20 @@ local function CreateRollReportWindow(parent)
             target = strtrim(recipient:GetText() or "")
             if target == "" then return end
         end
-        local sendChat = C_ChatInfo and C_ChatInfo.SendChatMessage or SendChatMessage
+        if target then
+            whisperReport = { target = target, lines = frame.lines, sent = 0 }
+            frame:RegisterEvent("CHAT_MSG_WHISPER_INFORM")
+            channel:Disable()
+            recipient:ClearFocus()
+            recipient:EnableMouse(false)
+            RefreshSend()
+            SetStatus(string.format(L["RollReportWhisperProgress"], 0, #frame.lines))
+            SendNextWhisper(whisperReport)
+            return
+        end
         for index, line in ipairs(frame.lines) do
-            local ok, result = pcall(sendChat, line, destination.chatType, nil, target)
-            if not ok or result == false then
-                SetStatus(string.format(L["RollReportSendFailed"], index - 1), true)
-                if index > 1 then
-                    partial = true
-                    channel:Disable()
-                    RefreshPreview(index)
-                    RefreshSend()
-                end
+            if not SendReportLine(line, destination.chatType, target) then
+                ReportSendFailed(index, false)
                 return
             end
         end
@@ -359,6 +450,11 @@ local function CreateRollReportWindow(parent)
     end)
 
     function frame:Open(lines, label, scope)
+        if whisperReport or reopenFailedReport then
+            reopenFailedReport = nil
+            self:Show()
+            return
+        end
         self.lines = lines
         partial = false
         context:SetText(scope and label .. "  ·  " .. scope or label)

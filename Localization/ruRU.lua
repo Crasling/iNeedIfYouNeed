@@ -36,14 +36,14 @@ local Colors = {
 }
 
 local L = addon.L
-L["TabIRC"] = "Настройки iRC"
+L["TabIRC"] = "Настройки iRC" -- AI translated
 L["TabIRCPromo"] = "iRC: Guild Connect"
 L["SettingsSectionIRC"] = Colors.iNIF .. "iRC: Guild Connect"
-L["IRCInstalledDesc"] = Colors.iNIF .. "iRC: Guild Connect" .. Colors.Reset .. " установлен. Откройте настройки управления гильдией."
-L["IRCOpenSettingsButton"] = "Открыть настройки iRC"
-L["IRCPromoDesc"] = Colors.iNIF .. "iRC: Guild Connect" .. Colors.Reset .. " показывает статистику гильдии, профессии участников и инструменты управления."
-L["IRCPromoLink"] = "Доступен в CurseForge: iRC: Guild Connect."
-L["ErroriRCNotFound"] = "Не удалось открыть настройки iRC."
+L["IRCInstalledDesc"] = Colors.iNIF .. "iRC: Guild Connect" .. Colors.Reset .. " установлен. Откройте настройки управления гильдией." -- AI translated
+L["IRCOpenSettingsButton"] = "Открыть настройки iRC" -- AI translated
+L["IRCPromoDesc"] = Colors.iNIF .. "iRC: Guild Connect" .. Colors.Reset .. " показывает статистику гильдии, профессии участников и инструменты управления." -- AI translated
+L["IRCPromoLink"] = "Доступен в CurseForge: iRC: Guild Connect." -- AI translated
+L["ErroriRCNotFound"] = "Не удалось открыть настройки iRC." -- AI translated
 
 -- Helper function for consistent message formatting
 local function Msg(message)
@@ -55,386 +55,388 @@ end
 -- ╰────────────────────────────────────────────────────────────────────────────────╯
 L["PrintPrefix"] = Colors.iNIF .. "[iNIF]: "
 L["DebugPrefix"] = Colors.iNIF .. "[iNIF]: "
-L["DebugInfo"] = Colors.iNIF .. "[iNIF]: " .. Colors.White .. "ИНФО: " .. Colors.Reset .. Colors.iNIF -- ИИ перевод
-L["DebugWarning"] = Colors.iNIF .. "[iNIF]: " .. Colors.Yellow .. "ВНИМАНИЕ: " .. Colors.Reset .. Colors.iNIF -- ИИ перевод
-L["DebugError"] = Colors.iNIF .. "[iNIF]: " .. Colors.Red .. "ОШИБКА: " .. Colors.Reset .. Colors.iNIF -- ИИ перевод
+L["DebugInfo"] = Colors.iNIF .. "[iNIF]: " .. Colors.White .. "ИНФО: " .. Colors.Reset .. Colors.iNIF -- AI translated
+L["DebugWarning"] = Colors.iNIF .. "[iNIF]: " .. Colors.Yellow .. "ВНИМАНИЕ: " .. Colors.Reset .. Colors.iNIF -- AI translated
+L["DebugError"] = Colors.iNIF .. "[iNIF]: " .. Colors.Red .. "ОШИБКА: " .. Colors.Reset .. Colors.iNIF -- AI translated
 
 -- ╭────────────────────────────────────────────────────────────────────────────────╮
 -- │                            Окно таймера (Монитор)                             │
 -- ╰────────────────────────────────────────────────────────────────────────────────╯
-L["MonitorWindowTitle"] = "Активные броски" -- ИИ перевод
-L["MonitorWindowHidden"] = "Окно монитора скрыто. Включите режим отладки, чтобы снова его показать." -- ИИ перевод
+L["MonitorWindowTitle"] = "Активные броски" -- AI translated
+L["MonitorWindowHidden"] = "Окно монитора скрыто. Включите режим отладки, чтобы снова его показать." -- AI translated
 
 -- ╭────────────────────────────────────────────────────────────────────────────────╮
 -- │                           Подсказка к чекбоксу                                │
 -- ╰────────────────────────────────────────────────────────────────────────────────╯
-L["CheckboxTooltipTitle"] = "Нужно, если кому-то нужно" -- ИИ перевод
-L["CheckboxTooltipDesc"] = "Выбрать «Нужно», если кто-то ещё выберет «Нужно». Иначе выбрать «Жадность», когда все сделают выбор или время будет на исходе." -- ИИ перевод
-L["CheckboxTooltipTitleEnchanter"] = "Нужно для разборки" -- ИИ перевод
-L["CheckboxTooltipDescEnchanter"] = "Режим зачарователя: автоматически бросить Нужно, если никто другой не нуждается в этом предмете. Объявляет в группу/рейд." -- ИИ перевод
+L["CheckboxTooltipTitle"] = "Нужно, если кому-то нужно" -- AI translated
+L["CheckboxTooltipDesc"] = "Выбрать «Нужно», если кто-то ещё выберет «Нужно». Иначе выбрать «Жадность», когда все сделают выбор или время будет на исходе." -- AI translated
+L["CheckboxTooltipTitleEnchanter"] = "Нужно для разборки" -- AI translated
+L["CheckboxTooltipDescEnchanter"] = "Режим зачарователя: автоматически бросить Нужно, если никто другой не нуждается в этом предмете. Объявляет в группу/рейд." -- AI translated
 
 -- ╭────────────────────────────────────────────────────────────────────────────────╮
 -- │                         Сообщения чата (Действия)                             │
 -- ╰────────────────────────────────────────────────────────────────────────────────╯
-L["ChatRolledGreed"] = Colors.Green .. "Бросок ЖАДНОСТЬ" .. Colors.Reset -- ИИ перевод
-L["ChatNobodyNeeded"] = " на %s (никому не нужно)" -- ИИ перевод
-L["ChatRollingNeed"] = Colors.Red .. "Бросок НУЖНО" .. Colors.Reset -- ИИ перевод
-L["ChatBecauseNeeded"] = " на %s потому что " .. Colors.Yellow .. "%s" .. Colors.Reset .. " нуждался в этом" -- ИИ перевод
-L["ChatPartyAutoNeed"] = "[iNIF]: Автоматически бросил Нужно на %s, потому что %s нуждался." -- ИИ перевод
-L["ChatMonitoring"] = Colors.iNIF .. "Отслеживание %s. Ожидание выбора других игроков." -- ИИ перевод
-L["ChatMonitoringEnchanter"] = Colors.iNIF .. "Отслеживание %s... Бросит Нужно для разборки, если никто другой не бросит Нужно." -- ИИ перевод
+L["ChatRolledGreed"] = Colors.Green .. "Бросок ЖАДНОСТЬ" .. Colors.Reset -- AI translated
+L["ChatNobodyNeeded"] = " на %s (никому не нужно)" -- AI translated
+L["ChatRollingNeed"] = Colors.Red .. "Бросок НУЖНО" .. Colors.Reset -- AI translated
+L["ChatBecauseNeeded"] = " на %s потому что " .. Colors.Yellow .. "%s" .. Colors.Reset .. " нуждался в этом" -- AI translated
+L["ChatPartyAutoNeed"] = "[iNIF]: Автоматически бросил Нужно на %s, потому что %s нуждался." -- AI translated
+L["ChatMonitoring"] = Colors.iNIF .. "Отслеживание %s. Ожидание выбора других игроков." -- AI translated
+L["ChatMonitoringEnchanter"] = Colors.iNIF .. "Отслеживание %s... Бросит Нужно для разборки, если никто другой не бросит Нужно." -- AI translated
 
 -- ╭────────────────────────────────────────────────────────────────────────────────╮
 -- │                        Подсказка кнопки на миникарте                           │
 -- ╰────────────────────────────────────────────────────────────────────────────────╯
-L["TooltipLeftClick"] = Colors.Yellow .. "ЛКМ: " .. Colors.Orange -- ИИ перевод
-L["TooltipToggleAddon"] = "Вкл./Выкл. аддон" -- ИИ перевод
-L["TooltipShiftLeftClick"] = Colors.Yellow .. "Shift+ЛКМ: " .. Colors.Orange -- ИИ перевод
-L["TooltipRightClick"] = Colors.Yellow .. "ПКМ: " .. Colors.Orange -- ИИ перевод
-L["TooltipToggleSettings"] = "Открыть или закрыть настройки" -- ИИ перевод
-L["TooltipStatus"] = Colors.Yellow .. "Статус: " .. Colors.Reset -- ИИ перевод
-L["StatusEnabled"] = Colors.Green .. "Умная добыча активирована" .. Colors.Reset -- ИИ перевод
-L["StatusDisabled"] = Colors.Red .. "Умная добыча деактивирована" .. Colors.Reset -- ИИ перевод
-L["StatusEnchanterMode"] = "|cFFAA55FF" .. "Умная разборка активирована" .. Colors.Reset -- ИИ перевод
+L["TooltipLeftClick"] = Colors.Yellow .. "ЛКМ: " .. Colors.Orange -- AI translated
+L["TooltipToggleAddon"] = "Вкл./Выкл. аддон" -- AI translated
+L["TooltipShiftLeftClick"] = Colors.Yellow .. "Shift+ЛКМ: " .. Colors.Orange -- AI translated
+L["TooltipRightClick"] = Colors.Yellow .. "ПКМ: " .. Colors.Orange -- AI translated
+L["TooltipToggleSettings"] = "Открыть или закрыть настройки" -- AI translated
+L["TooltipStatus"] = Colors.Yellow .. "Статус: " .. Colors.Reset -- AI translated
+L["StatusEnabled"] = Colors.Green .. "Умная добыча активирована" .. Colors.Reset -- AI translated
+L["StatusDisabled"] = Colors.Red .. "Умная добыча деактивирована" .. Colors.Reset -- AI translated
+L["StatusEnchanterMode"] = "|cFFAA55FF" .. "Умная разборка активирована" .. Colors.Reset -- AI translated
 
 -- ╭────────────────────────────────────────────────────────────────────────────────╮
 -- │                           Сообщения о бое                                     │
 -- ╰────────────────────────────────────────────────────────────────────────────────╯
-L["InCombat"] = Msg("Нельзя использовать в бою.") -- ИИ перевод
-L["EnchanterModeActiveRoll"] = Msg("Нельзя переключить Режим зачарователя во время активного броска.") -- ИИ перевод
+L["InCombat"] = Msg("Нельзя использовать в бою.") -- AI translated
+L["EnchanterModeActiveRoll"] = Msg("Нельзя переключить Режим зачарователя во время активного броска.") -- AI translated
 
 -- ╭────────────────────────────────────────────────────────────────────────────────╮
 -- │                        Панель настроек - Заголовки                             │
 -- ╰────────────────────────────────────────────────────────────────────────────────╯
-L["SettingsSectionAddon"] = Colors.iNIF .. "Настройки аддона" -- ИИ перевод
-L["SettingsSectionAbout"] = Colors.iNIF .. "О нас" -- ИИ перевод
+L["SettingsSectionAddon"] = Colors.iNIF .. "Настройки аддона" -- AI translated
+L["SettingsSectionAbout"] = Colors.iNIF .. "О нас" -- AI translated
 L["SettingsSectionDiscord"] = Colors.iNIF .. "Discord"
-L["SettingsSectionDeveloper"] = Colors.iNIF .. "Разработчик" -- ИИ перевод
-L["SettingsSectionIWR"] = Colors.iNIF .. "Настройки iWillRemember" -- ИИ перевод
+L["SettingsSectionDeveloper"] = Colors.iNIF .. "Разработчик" -- AI translated
+L["SettingsSectionIWR"] = Colors.iNIF .. "Настройки iWillRemember" -- AI translated
 
 -- ╭────────────────────────────────────────────────────────────────────────────────╮
 -- │                     Панель настроек - Вкладка Общие                            │
 -- ╰────────────────────────────────────────────────────────────────────────────────╯
-L["SettingsEnableAddon"] = "Включить аддон" -- ИИ перевод
-L["SettingsEnableAddonDesc"] = Colors.Gray .. "Когда выключен, аддон не будет добавлять чекбоксы к окнам лута." .. Colors.Reset -- ИИ перевод
-L["SettingsShowNotifications"] = "Показывать уведомления в чате" -- ИИ перевод
-L["SettingsShowNotificationsDesc"] = Colors.Gray .. "Показывать сообщения в чате при броске на предметы." .. Colors.Reset -- ИИ перевод
-L["SettingsPartyAnnounce"] = "Объявлять Нужно в группу/рейд" -- ИИ перевод
-L["SettingsPartyAnnounceDesc"] = Colors.Gray .. "Объявлять в чат группы или рейда, когда вы бросаете Нужно, потому что кто-то другой нуждался." .. Colors.Reset -- ИИ перевод
-L["SettingsHideLootFrame"] = "Скрыть окно лута после Жадность+Чекбокс" -- ИИ перевод
-L["SettingsHideLootFrameDesc"] = Colors.Gray .. "Скрыть стандартное окно Blizzard (Нужно/Жадность/Пропуск) после нажатия Жадность с включённым чекбоксом." .. Colors.Reset -- ИИ перевод
-L["SettingsHideMonitor"] = "Скрыть окно монитора после Жадность+Чекбокс" -- ИИ перевод
-L["SettingsHideMonitorDesc"] = Colors.Gray .. "Скрыть окно монитора активных бросков после нажатия Жадность с включённым чекбоксом." .. Colors.Reset -- ИИ перевод
+L["SettingsEnableAddon"] = "Включить аддон" -- AI translated
+L["SettingsEnableAddonDesc"] = Colors.Gray .. "Когда выключен, аддон не будет добавлять чекбоксы к окнам лута." .. Colors.Reset -- AI translated
+L["SettingsShowNotifications"] = "Показывать уведомления в чате" -- AI translated
+L["SettingsShowNotificationsDesc"] = Colors.Gray .. "Показывать сообщения в чате при броске на предметы." .. Colors.Reset -- AI translated
+L["SettingsPartyAnnounce"] = "Объявлять Нужно в группу/рейд" -- AI translated
+L["SettingsPartyAnnounceDesc"] = Colors.Gray .. "Объявлять в чат группы или рейда, когда вы бросаете Нужно, потому что кто-то другой нуждался." .. Colors.Reset -- AI translated
+L["SettingsHideLootFrame"] = "Скрыть окно лута после Жадность+Чекбокс" -- AI translated
+L["SettingsHideLootFrameDesc"] = Colors.Gray .. "Скрыть стандартное окно Blizzard (Нужно/Жадность/Пропуск) после нажатия Жадность с включённым чекбоксом." .. Colors.Reset -- AI translated
+L["SettingsHideMonitor"] = "Скрыть окно монитора после Жадность+Чекбокс" -- AI translated
+L["SettingsHideMonitorDesc"] = Colors.Gray .. "Скрыть окно монитора активных бросков после нажатия Жадность с включённым чекбоксом." .. Colors.Reset -- AI translated
 
 -- ╭────────────────────────────────────────────────────────────────────────────────╮
 -- │                    Панель настроек - Режим зачарователя                        │
 -- ╰────────────────────────────────────────────────────────────────────────────────╯
-L["SettingsSectionEnchanterMode"] = Colors.iNIF .. "Режим зачарователя" -- ИИ перевод
-L["SettingsEnchanterMode"] = "Включить Режим зачарователя" -- ИИ перевод
-L["SettingsEnchanterModeDesc"] = Colors.Gray .. "Когда включён с чекбоксом: бросать Нужно на предметы, которые никому не нужны (для разборки). Инвертирует обычное поведение iNIF. Объявляет в группу/рейд для полной прозрачности." .. Colors.Reset -- ИИ перевод
-L["EnchanterModeLabel"] = "Режим зачарователя" -- ИИ перевод
-L["EnchanterModeNeeded"] = Colors.Green .. "Режим зачарователя: " .. Colors.Reset .. "Нуждаюсь в " -- ИИ перевод
-L["EnchanterModePartyMsg"] = "[iNIF]: Нуждаюсь в %s для разборки (Режим зачарователя)" -- ИИ перевод
-L["SlashEnchanterMode"] = "Режим зачарователя: " -- ИИ перевод
+L["SettingsSectionEnchanterMode"] = Colors.iNIF .. "Режим зачарователя" -- AI translated
+L["SettingsEnchanterMode"] = "Включить Режим зачарователя" -- AI translated
+L["SettingsEnchanterModeDesc"] = Colors.Gray .. "Когда включён с чекбоксом: бросать Нужно на предметы, которые никому не нужны (для разборки). Инвертирует обычное поведение iNIF. Объявляет в группу/рейд для полной прозрачности." .. Colors.Reset -- AI translated
+L["EnchanterModeLabel"] = "Режим зачарователя" -- AI translated
+L["EnchanterModeNeeded"] = Colors.Green .. "Режим зачарователя: " .. Colors.Reset .. "Нуждаюсь в " -- AI translated
+L["EnchanterModePartyMsg"] = "[iNIF]: Нуждаюсь в %s для разборки (Режим зачарователя)" -- AI translated
+L["SlashEnchanterMode"] = "Режим зачарователя: " -- AI translated
 
 -- ╭────────────────────────────────────────────────────────────────────────────────╮
 -- │                      Панель настроек - Вкладка О нас                           │
 -- ╰────────────────────────────────────────────────────────────────────────────────╯
-L["AboutCreatedBy"] = "Создано: " -- ИИ перевод
+L["AboutCreatedBy"] = "Создано: " -- AI translated
 L["AboutGameVersion"] = "Anniversary TBC"
-L["AboutDescription1"] = Colors.iNIF .. "iNeedIfYouNeed " .. Colors.Reset .. "— это аддон, разработанный для умной добычи." -- ИИ перевод
-L["AboutDescription2"] = Colors.iNIF .. "iNIF " .. Colors.Reset .. "находится на ранней стадии разработки. Присоединяйтесь к Discord для получения помощи, вопросов или предложений." -- ИИ перевод
-L["AboutDiscordDesc"] = Colors.Gray .. "Скопируйте эту ссылку, чтобы присоединиться к нашему Discord для поддержки и обновлений" .. Colors.Reset -- ИИ перевод
+L["AboutDescription1"] = Colors.iNIF .. "iNeedIfYouNeed " .. Colors.Reset .. "— это аддон, разработанный для умной добычи." -- AI translated
+L["AboutDescription2"] = Colors.iNIF .. "iNIF " .. Colors.Reset .. "находится на ранней стадии разработки. Присоединяйтесь к Discord для получения помощи, вопросов или предложений." -- AI translated
+L["AboutDiscordDesc"] = Colors.Gray .. "Скопируйте эту ссылку, чтобы присоединиться к нашему Discord для поддержки и обновлений" .. Colors.Reset -- AI translated
 
 -- ╭────────────────────────────────────────────────────────────────────────────────╮
 -- │                    Панель настроек - Вкладка Разработчик                       │
 -- ╰────────────────────────────────────────────────────────────────────────────────╯
-L["SettingsDebugMode"] = "Включить режим отладки" -- ИИ перевод
-L["SettingsDebugModeDesc"] = Colors.Gray .. "Включает подробные отладочные сообщения в чате. Не рекомендуется для обычного использования." .. Colors.Reset -- ИИ перевод
-L["DebugModeActivated"] = Colors.Red .. "Режим отладки активирован. " .. Colors.Reset -- ИИ перевод
-L["DebugModeWarning"] = "Не рекомендуется для обычного использования — будет спам сообщениями." -- ИИ перевод
-L["DebugModeActivatedFull"] = Colors.iNIF .. "[iNIF]: " .. Colors.White .. "ИНФО: " .. Colors.Reset .. Colors.iNIF .. "Режим отладки активирован. " .. Colors.Red .. "Не рекомендуется для обычного использования — будет спам сообщениями." .. Colors.Reset -- ИИ перевод
+L["SettingsDebugMode"] = "Включить режим отладки" -- AI translated
+L["SettingsDebugModeDesc"] = Colors.Gray .. "Включает подробные отладочные сообщения в чате. Не рекомендуется для обычного использования." .. Colors.Reset -- AI translated
+L["DebugModeActivated"] = Colors.Red .. "Режим отладки активирован. " .. Colors.Reset -- AI translated
+L["DebugModeWarning"] = "Не рекомендуется для обычного использования — будет спам сообщениями." -- AI translated
+L["DebugModeActivatedFull"] = Colors.iNIF .. "[iNIF]: " .. Colors.White .. "ИНФО: " .. Colors.Reset .. Colors.iNIF .. "Режим отладки активирован. " .. Colors.Red .. "Не рекомендуется для обычного использования — будет спам сообщениями." .. Colors.Reset -- AI translated
 
 -- ╭────────────────────────────────────────────────────────────────────────────────╮
 -- │                      Панель настроек - Вкладка iWR                             │
 -- ╰────────────────────────────────────────────────────────────────────────────────╯
-L["IWRInstalledDesc1"] = Colors.iNIF .. "iWillRemember" .. Colors.Reset .. " установлен! Вы можете открыть настройки iWR отсюда." -- ИИ перевод
-L["IWRInstalledDesc2"] = Colors.Gray .. "Примечание: Эти настройки управляются iWR и повлияют на аддон iWR." .. Colors.Reset -- ИИ перевод
-L["IWROpenSettingsButton"] = "Открыть настройки iWR" -- ИИ перевод
+L["IWRInstalledDesc1"] = Colors.iNIF .. "iWillRemember" .. Colors.Reset .. " установлен! Вы можете открыть настройки iWR отсюда." -- AI translated
+L["IWRInstalledDesc2"] = Colors.Gray .. "Примечание: Эти настройки управляются iWR и повлияют на аддон iWR." .. Colors.Reset -- AI translated
+L["IWROpenSettingsButton"] = "Открыть настройки iWR" -- AI translated
 
 -- ╭────────────────────────────────────────────────────────────────────────────────╮
 -- │                  Заглушка (Настройки интерфейса Blizzard)                      │
 -- ╰────────────────────────────────────────────────────────────────────────────────╯
-L["StubPanelDesc"] = "Нажмите правой кнопкой на миникарте или введите " .. Colors.Yellow .. "/inif settings" .. Colors.Reset .. ", чтобы открыть панель настроек." -- ИИ перевод
-L["StubOpenSettingsButton"] = Colors.iNIF .. " Настройки" -- ИИ перевод
+L["StubPanelDesc"] = "Нажмите правой кнопкой на миникарте или введите " .. Colors.Yellow .. "/inif settings" .. Colors.Reset .. ", чтобы открыть панель настроек." -- AI translated
+L["StubOpenSettingsButton"] = Colors.iNIF .. " Настройки" -- AI translated
 
 -- ╭────────────────────────────────────────────────────────────────────────────────╮
 -- │                          Стартовое сообщение                                   │
 -- ╰────────────────────────────────────────────────────────────────────────────────╯
-L["StartupMessage"] = "%s " .. Colors.Reset .. "%s " .. Colors.Green .. "%s" .. Colors.Reset .. " Загружен." -- ИИ перевод
-L["WelcomeStart"] = Msg("Спасибо ") -- ИИ перевод
-L["WelcomeEnd"] = Colors.iNIF .. " за участие в разработке iNeedIfYouNeed, если у вас возникнут проблемы, обращайтесь на CurseForge в разделе комментариев или в Discord." -- ИИ перевод
+L["StartupMessage"] = "%s " .. Colors.Reset .. "%s " .. Colors.Green .. "%s" .. Colors.Reset .. " Загружен." -- AI translated
+L["WelcomeStart"] = Msg("Спасибо ") -- AI translated
+L["WelcomeEnd"] = Colors.iNIF .. " за участие в разработке iNeedIfYouNeed, если у вас возникнут проблемы, обращайтесь на CurseForge в разделе комментариев или в Discord." -- AI translated
 
 -- ╭────────────────────────────────────────────────────────────────────────────────╮
 -- │                          Вкладки боковой панели                                │
 -- ╰────────────────────────────────────────────────────────────────────────────────╯
 L["SidebarHeaderiNIF"] = Colors.iNIF .. "iNeedIfYouNeed|r"
-L["SidebarHeaderOtherAddons"] = Colors.iNIF .. "Другие аддоны|r" -- ИИ перевод
-L["Tab1General"] = "Общие" -- ИИ перевод
-L["SettingsLabel"] = "Настройки"
-L["SettingsSavedAutomatically"] = "Изменения сохраняются автоматически."
-L["SettingsGeneralSummary"] = "Включите iNIF и настройте отображение бросков добычи."
-L["SettingsQuickLootSummary"] = "Настройте автоматический выбор для отдельных предметов."
-L["SettingsEnchanterSummary"] = "Настройте броски для распыления и просмотрите историю сеанса."
-L["SettingsAboutSummary"] = "Информация об аддоне и параметры отладки."
-L["SettingsCompanionSummary"] = "Информация и настройки этого аддона."
-L["SettingsSidebarSetup"] = "Настройка"
-L["SettingsSidebarInterface"] = "Интерфейс"
-L["SettingsSidebarAddon"] = "Аддон"
-L["SettingsTabAlerts"] = "Оповещения"
-L["SettingsAlertsSummary"] = "Выберите, когда iNIF оповещает вас или группу."
-L["SettingsChatOutputSummary"] = "Выберите окна чата для сообщений iNIF."
-L["SettingsSectionLootDisplay"] = "Отображение добычи"
-L["SettingsSectionNotifications"] = "Уведомления"
-L["SettingsSectionChatWindows"] = "Окна чата"
-L["SettingsSectionCommands"] = "Команды чата"
-L["SettingsNinjaAnnounceDisabled"] = "Включите обнаружение ниндзя, чтобы отправлять эти предупреждения."
-L["SettingsEnchanterUnavailable"] = "Дождитесь завершения текущих бросков, чтобы изменить режим зачарователя."
-L["SettingsSearch"] = "Найти настройку"
-L["SettingsSearchEmpty"] = "Настройки не найдены"
-L["SettingsSearchMore"] = "Прокрутите для просмотра результатов"
+L["SidebarHeaderOtherAddons"] = Colors.iNIF .. "Другие аддоны|r" -- AI translated
+L["Tab1General"] = "Общие" -- AI translated
+L["SettingsLabel"] = "Настройки" -- AI translated
+L["SettingsSavedAutomatically"] = "Изменения сохраняются автоматически." -- AI translated
+L["SettingsGeneralSummary"] = "Включите iNIF и настройте отображение бросков добычи." -- AI translated
+L["SettingsQuickLootSummary"] = "Настройте автоматический выбор для отдельных предметов." -- AI translated
+L["SettingsEnchanterSummary"] = "Настройте броски для распыления и просмотрите историю сеанса." -- AI translated
+L["SettingsAboutSummary"] = "Информация об аддоне и параметры отладки." -- AI translated
+L["SettingsCompanionSummary"] = "Информация и настройки этого аддона." -- AI translated
+L["SettingsSidebarSetup"] = "Настройка" -- AI translated
+L["SettingsSidebarInterface"] = "Интерфейс" -- AI translated
+L["SettingsSidebarAddon"] = "Аддон" -- AI translated
+L["SettingsTabAlerts"] = "Оповещения" -- AI translated
+L["SettingsAlertsSummary"] = "Выберите, когда iNIF оповещает вас или группу." -- AI translated
+L["SettingsChatOutputSummary"] = "Выберите окна чата для сообщений iNIF." -- AI translated
+L["SettingsSectionLootDisplay"] = "Отображение добычи" -- AI translated
+L["SettingsSectionNotifications"] = "Уведомления" -- AI translated
+L["SettingsSectionChatWindows"] = "Окна чата" -- AI translated
+L["SettingsSectionCommands"] = "Команды чата" -- AI translated
+L["SettingsNinjaAnnounceDisabled"] = "Включите обнаружение ниндзя, чтобы отправлять эти предупреждения." -- AI translated
+L["SettingsEnchanterUnavailable"] = "Дождитесь завершения текущих бросков, чтобы изменить режим зачарователя." -- AI translated
+L["SettingsSearch"] = "Найти настройку" -- AI translated
+L["SettingsSearchEmpty"] = "Настройки не найдены" -- AI translated
+L["SettingsSearchMore"] = "Прокрутите для просмотра результатов" -- AI translated
 L["SettingsSearchEnter"] = "Enter"
-L["Tab2About"] = "О нас" -- ИИ перевод
-L["Tab3iWR"] = "Настройки iWR" -- ИИ перевод
+L["Tab2About"] = "О нас" -- AI translated
+L["Tab3iWR"] = "Настройки iWR" -- AI translated
 L["Tab3iWRPromo"] = "iWillRemember"
 
--- QuickLoot Tab -- ИИ перевод
-L["Tab2QuickLoot"] = "Быстрая добыча" -- ИИ перевод
-L["QuickLootAddRule"] = "Добавить правило" -- ИИ перевод
-L["QuickLootSavedRules"] = "Сохранённые правила" -- ИИ перевод
-L["QuickLootItemColumn"] = "Предмет" -- ИИ перевод
-L["QuickLootActionColumn"] = "Действие" -- ИИ перевод
-L["QuickLootDesc"] = Colors.Gray .. "Введите точное название предмета, вставьте ссылку или перетащите предмет сюда. Отслеживание ставит галочку iNIF и ждёт выбора группы." .. Colors.Reset -- ИИ перевод
-L["QuickLootItemNamePlaceholder"] = "Название предмета или ссылка..." -- ИИ перевод
-L["QuickLootBtnNeed"] = "Нужно" -- ИИ перевод
-L["QuickLootBtnGreed"] = "Жадность" -- ИИ перевод
-L["QuickLootBtnPass"] = "Пропуск" -- ИИ перевод
-L["QuickLootBtnToggle"] = "Отслеживать" -- ИИ перевод
-L["QuickLootNoRules"] = "Пока нет сохранённых правил." -- ИИ перевод
+-- QuickLoot Tab -- AI translated
+L["Tab2QuickLoot"] = "Быстрая добыча" -- AI translated
+L["QuickLootAddRule"] = "Добавить правило" -- AI translated
+L["QuickLootSavedRules"] = "Сохранённые правила" -- AI translated
+L["QuickLootItemColumn"] = "Предмет" -- AI translated
+L["QuickLootActionColumn"] = "Действие" -- AI translated
+L["QuickLootDesc"] = Colors.Gray .. "Введите точное название предмета, вставьте ссылку или перетащите предмет сюда. Правила «Нужно» и «Жадность» подтверждают броски за предметы, привязываемые при получении. Отслеживание ставит галочку iNIF и ждёт выбора группы." .. Colors.Reset -- AI translated
+L["QuickLootItemNamePlaceholder"] = "Название предмета или ссылка..." -- AI translated
+L["QuickLootBtnNeed"] = "Нужно" -- AI translated
+L["QuickLootBtnGreed"] = "Жадность" -- AI translated
+L["QuickLootBtnPass"] = "Пропуск" -- AI translated
+L["QuickLootBtnToggle"] = "Отслеживать" -- AI translated
+L["QuickLootNoRules"] = "Пока нет сохранённых правил." -- AI translated
 L["QuickLootRemove"] = "X"
-L["QuickLootRemoveRule"] = "Удалить правило" -- ИИ перевод
-L["QuickLootAdded"] = "Быстрая добыча: Добавлено %s (%s)" -- ИИ перевод
-L["QuickLootRemoved"] = "Быстрая добыча: Удалено %s" -- ИИ перевод
-L["QuickLootEmptyName"] = "Быстрая добыча: Пожалуйста, введите название предмета" -- ИИ перевод
-L["QuickLootInvalidItemLink"] = "Быстрая добыча: Введите действительную ссылку на предмет." -- ИИ перевод
-L["QuickLootAutoRoll"] = "Быстрая добыча: Автобросок %s на %s" -- ИИ перевод
-L["QuickLootActionNeed"] = Colors.Red .. "Нужно" .. Colors.Reset -- ИИ перевод
-L["QuickLootActionGreed"] = Colors.Green .. "Жадность" .. Colors.Reset -- ИИ перевод
-L["QuickLootActionPass"] = Colors.Yellow .. "Пропуск" .. Colors.Reset -- ИИ перевод
-L["QuickLootActionToggle"] = Colors.iNIF .. "Отслеживать" .. Colors.Reset -- ИИ перевод
-L["QuickLootAutoToggle"] = "Быстрая добыча: Автопереключение чекбокса на %s" -- ИИ перевод
+L["QuickLootRemoveRule"] = "Удалить правило" -- AI translated
+L["QuickLootAdded"] = "Быстрая добыча: Добавлено %s (%s)" -- AI translated
+L["QuickLootRemoved"] = "Быстрая добыча: Удалено %s" -- AI translated
+L["QuickLootEmptyName"] = "Быстрая добыча: Пожалуйста, введите название предмета" -- AI translated
+L["QuickLootInvalidItemLink"] = "Быстрая добыча: Введите действительную ссылку на предмет." -- AI translated
+L["QuickLootAutoRoll"] = "Быстрая добыча: Автобросок %s на %s" -- AI translated
+L["QuickLootActionNeed"] = Colors.Red .. "Нужно" .. Colors.Reset -- AI translated
+L["QuickLootActionGreed"] = Colors.Green .. "Жадность" .. Colors.Reset -- AI translated
+L["QuickLootActionPass"] = Colors.Yellow .. "Пропуск" .. Colors.Reset -- AI translated
+L["QuickLootActionToggle"] = Colors.iNIF .. "Отслеживать" .. Colors.Reset -- AI translated
+L["QuickLootAutoToggle"] = "Быстрая добыча: Автопереключение чекбокса на %s" -- AI translated
 
--- Error messages -- ИИ перевод
-L["ErroriWRNotFound"] = "Аддон iWR не найден или настройки не инициализированы!" -- ИИ перевод
+-- Error messages -- AI translated
+L["ErroriWRNotFound"] = "Аддон iWR не найден или настройки не инициализированы!" -- AI translated
 
--- iWR Promo (when NOT installed) -- ИИ перевод
-L["IWRPromoDesc"] = Colors.iNIF .. "iWillRemember" .. Colors.Reset .. " — это аддон для персональных заметок об игроках. Отслеживайте друзей, врагов и запоминающиеся встречи. Добавляйте заметки, назначайте типы отношений и делитесь с друзьями.\n\n" .. Colors.Reset .. "Улучшенная рамка цели, предупреждения о группе, интеграция с чатом и многое другое!" -- ИИ перевод
-L["IWRPromoLink"] = "Доступно в приложении CurseForge и на curseforge.com/wow/addons/iwillremember" -- ИИ перевод
+-- iWR Promo (when NOT installed) -- AI translated
+L["IWRPromoDesc"] = Colors.iNIF .. "iWillRemember" .. Colors.Reset .. " — это аддон для персональных заметок об игроках. Отслеживайте друзей, врагов и запоминающиеся встречи. Добавляйте заметки, назначайте типы отношений и делитесь с друзьями.\n\n" .. Colors.Reset .. "Улучшенная рамка цели, предупреждения о группе, интеграция с чатом и многое другое!" -- AI translated
+L["IWRPromoLink"] = "Доступно в приложении CurseForge и на curseforge.com/wow/addons/iwillremember" -- AI translated
 
 
 
 -- ╭────────────────────────────────────────────────────────────────────────────────╮
 -- │                    Панель меню (ПКМ на миникарте)                              │
 -- ╰────────────────────────────────────────────────────────────────────────────────╯
-L["MenuTitle"] = Colors.iNIF .. "Меню iNIF" .. Colors.Reset -- ИИ перевод
-L["MenuEnableAddon"] = "Включить аддон" -- ИИ перевод
-L["MenuShowNotifications"] = "Показывать уведомления" -- ИИ перевод
-L["MenuPartyAnnouncements"] = "Объявления в группу" -- ИИ перевод
-L["MenuHideLootFrame"] = "Скрыть окно лута после Жадность+Чекбокс" -- ИИ перевод
-L["MenuHideMonitor"] = "Скрыть монитор после Жадность+Чекбокс" -- ИИ перевод
-L["MenuDebugMode"] = "Режим отладки" -- ИИ перевод
-L["MenuFullSettings"] = "Все настройки" -- ИИ перевод
+L["MenuTitle"] = Colors.iNIF .. "Меню iNIF" .. Colors.Reset -- AI translated
+L["MenuEnableAddon"] = "Включить аддон" -- AI translated
+L["MenuShowNotifications"] = "Показывать уведомления" -- AI translated
+L["MenuPartyAnnouncements"] = "Объявления в группу" -- AI translated
+L["MenuHideLootFrame"] = "Скрыть окно лута после Жадность+Чекбокс" -- AI translated
+L["MenuHideMonitor"] = "Скрыть монитор после Жадность+Чекбокс" -- AI translated
+L["MenuDebugMode"] = "Режим отладки" -- AI translated
+L["MenuFullSettings"] = "Все настройки" -- AI translated
 
 -- ╭────────────────────────────────────────────────────────────────────────────────╮
 -- │                        Ответы слэш-команд                                     │
 -- ╰────────────────────────────────────────────────────────────────────────────────╯
-L["SlashNotifications"] = "Уведомления " -- ИИ перевод
-L["SlashPartyMessages"] = "Сообщения в группу " -- ИИ перевод
-L["SlashRememberState"] = "Запоминание состояния чекбокса " -- ИИ перевод
-L["SlashEnabled"] = Colors.Green .. "включено" .. Colors.Reset -- ИИ перевод
-L["SlashDisabled"] = Colors.Red .. "выключено" .. Colors.Reset -- ИИ перевод
+L["SlashNotifications"] = "Уведомления " -- AI translated
+L["SlashPartyMessages"] = "Сообщения в группу " -- AI translated
+L["SlashRememberState"] = "Запоминание состояния чекбокса " -- AI translated
+L["SlashEnabled"] = Colors.Green .. "включено" .. Colors.Reset -- AI translated
+L["SlashDisabled"] = Colors.Red .. "выключено" .. Colors.Reset -- AI translated
 
 -- ╭────────────────────────────────────────────────────────────────────────────────╮
 -- │                         Справка слэш-команд                                   │
 -- ╰────────────────────────────────────────────────────────────────────────────────╯
 L["SlashVersionInfo"] = "%s v%s"
-L["SlashCommandsHeader"] = Colors.iNIF .. "Команды:" .. Colors.Reset -- ИИ перевод
-L["SlashHelpConfig"] = Colors.Yellow .. "/inif config" .. Colors.Reset .. " - Открыть панель настроек" -- ИИ перевод
-L["SlashHelpToggle"] = Colors.Yellow .. "/inif toggle" .. Colors.Reset .. " - Вкл./Выкл. аддон" -- ИИ перевод
-L["SlashHelpNotifications"] = Colors.Yellow .. "/inif notifications" .. Colors.Reset .. " - Переключить уведомления в чате" -- ИИ перевод
-L["SlashHelpParty"] = Colors.Yellow .. "/inif party" .. Colors.Reset .. " - Переключить объявления в группу/рейд" -- ИИ перевод
-L["SlashHelpRemember"] = Colors.Yellow .. "/inif remember" .. Colors.Reset .. " - Переключить запоминание состояния чекбокса" -- ИИ перевод
-L["SlashHelpEnchanter"] = Colors.Yellow .. "/inif enchanter" .. Colors.Reset .. " - Переключить Режим зачарователя (Нужно для разборки)" -- ИИ перевод
-L["SlashHelpSplit"] = Colors.Yellow .. "/inif split" .. Colors.Reset .. " - Открыть калькулятор раздела материалов" -- ИИ перевод
-L["SlashHelpLuck"] = Colors.Yellow .. "/inif tracker" .. Colors.Reset .. " - Открыть трекер бросков" -- ИИ перевод
-L["SlashHelpWhatsNew"] = Colors.Yellow .. "/inif new, /inif news" .. Colors.Reset .. " - Открыть список нововведений"
-L["SlashHelpNinja"] = Colors.Yellow .. "/inif ninja" .. Colors.Reset .. " - Показать инциденты ниндзя за сессию" -- ИИ перевод
-L["SlashHelpQuickLoot"] = Colors.Yellow .. "/inif quickloot" .. Colors.Reset .. " - Открыть вкладку быстрой добычи" -- ИИ перевод
-L["SlashHelpDebug"] = Colors.Yellow .. "/inif debug" .. Colors.Reset .. " - Переключить режим отладки" -- ИИ перевод
-L["SlashHelpTest"] = Colors.Yellow .. "/inif test" .. Colors.Reset .. " - Показать статус аддона и активные броски" -- ИИ перевод
-L["SlashHelpTestComm"] = Colors.Yellow .. "/inif testcomm" .. Colors.Reset .. " - Тест приёма сообщений AceComm (требуется активный отслеживаемый бросок)" -- ИИ перевод
+L["SlashCommandsHeader"] = Colors.iNIF .. "Команды:" .. Colors.Reset -- AI translated
+L["SlashHelpConfig"] = Colors.Yellow .. "/inif config" .. Colors.Reset .. " - Открыть панель настроек" -- AI translated
+L["SlashHelpToggle"] = Colors.Yellow .. "/inif toggle" .. Colors.Reset .. " - Вкл./Выкл. аддон" -- AI translated
+L["SlashHelpNotifications"] = Colors.Yellow .. "/inif notifications" .. Colors.Reset .. " - Переключить уведомления в чате" -- AI translated
+L["SlashHelpParty"] = Colors.Yellow .. "/inif party" .. Colors.Reset .. " - Переключить объявления в группу/рейд" -- AI translated
+L["SlashHelpRemember"] = Colors.Yellow .. "/inif remember" .. Colors.Reset .. " - Переключить запоминание состояния чекбокса" -- AI translated
+L["SlashHelpEnchanter"] = Colors.Yellow .. "/inif enchanter" .. Colors.Reset .. " - Переключить Режим зачарователя (Нужно для разборки)" -- AI translated
+L["SlashHelpSplit"] = Colors.Yellow .. "/inif split" .. Colors.Reset .. " - Открыть калькулятор раздела материалов" -- AI translated
+L["SlashHelpLuck"] = Colors.Yellow .. "/inif tracker" .. Colors.Reset .. " - Открыть трекер бросков" -- AI translated
+L["SlashHelpWhatsNew"] = Colors.Yellow .. "/inif new, /inif news" .. Colors.Reset .. " - Открыть список нововведений" -- AI translated
+L["SlashHelpNinja"] = Colors.Yellow .. "/inif ninja" .. Colors.Reset .. " - Показать инциденты ниндзя за сессию" -- AI translated
+L["SlashHelpQuickLoot"] = Colors.Yellow .. "/inif quickloot" .. Colors.Reset .. " - Открыть вкладку быстрой добычи" -- AI translated
+L["SlashHelpDebug"] = Colors.Yellow .. "/inif debug" .. Colors.Reset .. " - Переключить режим отладки" -- AI translated
+L["SlashHelpTest"] = Colors.Yellow .. "/inif test" .. Colors.Reset .. " - Показать статус аддона и активные броски" -- AI translated
+L["SlashHelpTestComm"] = Colors.Yellow .. "/inif testcomm" .. Colors.Reset .. " - Тест приёма сообщений AceComm (требуется активный отслеживаемый бросок)" -- AI translated
 
 -- ╭────────────────────────────────────────────────────────────────────────────────╮
 -- │                        Вывод тестовой команды                                  │
 -- ╰────────────────────────────────────────────────────────────────────────────────╯
-L["TestActiveRollsCount"] = "Количество активных бросков: " -- ИИ перевод
-L["TestRegisteredEvents"] = "Зарегистрированные события:" -- ИИ перевод
-L["TestNoActiveRolls"] = "Нет активных бросков" -- ИИ перевод
-L["TestCommHeader"] = Colors.iNIF .. "[iNIF Тест AceComm]" .. Colors.Reset -- ИИ перевод
-L["TestCommNotLoaded"] = Colors.Red .. "ОШИБКА: AceComm-3.0 не загружен!" .. Colors.Reset -- ИИ перевод
-L["TestCommNoRoll"] = Colors.Yellow .. "Не найден активный отслеживаемый бросок." .. Colors.Reset -- ИИ перевод
-L["TestCommInstructions"] = "Для теста: сначала запустите бросок лута и нажмите Жадность+чекбокс" -- ИИ перевод
-L["TestDebugTempEnabled"] = Colors.Yellow .. "Режим отладки временно включён для теста" .. Colors.Reset -- ИИ перевод
-L["TestCommSimulating"] = "Имитация полученного сообщения от " -- ИИ перевод
-L["TestCommMessage"] = "Сообщение: " -- ИИ перевод
-L["TestCommSuccess1"] = Colors.Green .. "✓ Сообщение успешно разобрано" .. Colors.Reset -- ИИ перевод
-L["TestCommSuccess2"] = Colors.Green .. "✓ Фиктивный игрок отслежен в iNIFGreeds" .. Colors.Reset -- ИИ перевод
-L["TestCommTotalUsers"] = "Всего пользователей iNIF: " -- ИИ перевод
-L["TestCommIncludingYou"] = " (включая вас)" -- ИИ перевод
-L["TestCommGracePeriod"] = "Льготный период истечёт через ~2 секунды, затем автобросок Жадность" -- ИИ перевод
-L["TestCommFailed"] = Colors.Red .. "✗ Разбор сообщения НЕ УДАЛСЯ" .. Colors.Reset -- ИИ перевод
-L["TestDebugRestored"] = Colors.Yellow .. "Режим отладки восстановлен в выключенный" .. Colors.Reset -- ИИ перевод
+L["TestActiveRollsCount"] = "Количество активных бросков: " -- AI translated
+L["TestRegisteredEvents"] = "Зарегистрированные события:" -- AI translated
+L["TestNoActiveRolls"] = "Нет активных бросков" -- AI translated
+L["TestCommHeader"] = Colors.iNIF .. "[iNIF Тест AceComm]" .. Colors.Reset -- AI translated
+L["TestCommNotLoaded"] = Colors.Red .. "ОШИБКА: AceComm-3.0 не загружен!" .. Colors.Reset -- AI translated
+L["TestCommNoRoll"] = Colors.Yellow .. "Не найден активный отслеживаемый бросок." .. Colors.Reset -- AI translated
+L["TestCommInstructions"] = "Для теста: сначала запустите бросок лута и нажмите Жадность+чекбокс" -- AI translated
+L["TestDebugTempEnabled"] = Colors.Yellow .. "Режим отладки временно включён для теста" .. Colors.Reset -- AI translated
+L["TestCommSimulating"] = "Имитация полученного сообщения от " -- AI translated
+L["TestCommMessage"] = "Сообщение: " -- AI translated
+L["TestCommSuccess1"] = Colors.Green .. "✓ Сообщение успешно разобрано" .. Colors.Reset -- AI translated
+L["TestCommSuccess2"] = Colors.Green .. "✓ Фиктивный игрок отслежен в iNIFGreeds" .. Colors.Reset -- AI translated
+L["TestCommTotalUsers"] = "Всего пользователей iNIF: " -- AI translated
+L["TestCommIncludingYou"] = " (включая вас)" -- AI translated
+L["TestCommGracePeriod"] = "Льготный период истечёт через ~2 секунды, затем автобросок Жадность" -- AI translated
+L["TestCommFailed"] = Colors.Red .. "✗ Разбор сообщения НЕ УДАЛСЯ" .. Colors.Reset -- AI translated
+L["TestDebugRestored"] = Colors.Yellow .. "Режим отладки восстановлен в выключенный" .. Colors.Reset -- AI translated
 
--- Test command - Additional strings -- ИИ перевод
-L["TestHeader"] = Colors.iNIF .. "[iNIF ТЕСТ]" .. Colors.Reset -- ИИ перевод
-L["TestEventAddonLoaded"] = "  - ADDON_LOADED: " -- ИИ перевод
-L["TestEventPlayerLogin"] = "  - PLAYER_LOGIN: " -- ИИ перевод
-L["TestEventStartLootRoll"] = "  - START_LOOT_ROLL: " -- ИИ перевод
-L["TestEventCancelLootRoll"] = "  - CANCEL_LOOT_ROLL: " -- ИИ перевод
-L["TestYes"] = Colors.Green .. "ДА" .. Colors.Reset -- ИИ перевод
-L["TestNo"] = Colors.Red .. "НЕТ" .. Colors.Reset -- ИИ перевод
-L["TestRollInfo"] = "  Бросок #%d: ID=%d, предмет=%s, чекбокс=%s" -- ИИ перевод
+-- Test command - Additional strings -- AI translated
+L["TestHeader"] = Colors.iNIF .. "[iNIF ТЕСТ]" .. Colors.Reset -- AI translated
+L["TestEventAddonLoaded"] = "  - ADDON_LOADED: " -- AI translated
+L["TestEventPlayerLogin"] = "  - PLAYER_LOGIN: " -- AI translated
+L["TestEventStartLootRoll"] = "  - START_LOOT_ROLL: " -- AI translated
+L["TestEventCancelLootRoll"] = "  - CANCEL_LOOT_ROLL: " -- AI translated
+L["TestYes"] = Colors.Green .. "ДА" .. Colors.Reset -- AI translated
+L["TestNo"] = Colors.Red .. "НЕТ" .. Colors.Reset -- AI translated
+L["TestRollInfo"] = "  Бросок #%d: ID=%d, предмет=%s, чекбокс=%s" -- AI translated
 
 -- ╭────────────────────────────────────────────────────────────────────────────────╮
 -- │                    Вкладки боковой панели (v0.4.0 переиндексация)             │
 -- ╰────────────────────────────────────────────────────────────────────────────────╯
-L["Tab3Enchanter"] = "Зачарователь" -- ИИ перевод
-L["Tab4About"] = "О нас" -- ИИ перевод
-L["Tab5iWR"] = "Настройки iWR" -- ИИ перевод
+L["Tab3Enchanter"] = "Зачарователь" -- AI translated
+L["Tab4About"] = "О нас" -- AI translated
+L["Tab5iWR"] = "Настройки iWR" -- AI translated
 L["Tab5iWRPromo"] = "iWillRemember"
 
 -- ╭────────────────────────────────────────────────────────────────────────────────╮
 -- │                Панель настроек - Вкладка Зачарователь (v0.4.0)               │
 -- ╰────────────────────────────────────────────────────────────────────────────────╯
--- Настройки зачарователя -- ИИ перевод
-L["SettingsAnnounceDE"] = "Объявлять о получении предмета для разборки" -- ИИ перевод
-L["SettingsAnnounceDEDesc"] = Colors.Gray .. "Отправлять сообщение в группу/рейд при броске Нужно для разборки." .. Colors.Reset -- ИИ перевод
-L["SettingsAnnounceResults"] = "Объявлять результаты разборки" -- ИИ перевод
-L["SettingsAnnounceResultsDesc"] = Colors.Gray .. "Отправлять результаты разборки (материалы) в чат группы/рейда." .. Colors.Reset -- ИИ перевод
+-- Настройки зачарователя -- AI translated
+L["SettingsAnnounceDE"] = "Объявлять о получении предмета для разборки" -- AI translated
+L["SettingsAnnounceDEDesc"] = Colors.Gray .. "Отправлять сообщение в группу/рейд при броске Нужно для разборки." .. Colors.Reset -- AI translated
+L["SettingsAnnounceResults"] = "Объявлять результаты разборки" -- AI translated
+L["SettingsAnnounceResultsDesc"] = Colors.Gray .. "Отправлять результаты разборки (материалы) в чат группы/рейда." .. Colors.Reset -- AI translated
 
--- История разборки -- ИИ перевод
-L["SettingsSectionEnchanterHistory"] = Colors.iNIF .. "История разборки" -- ИИ перевод
-L["EnchanterHistoryEmpty"] = Colors.Gray .. "В этой сессии разборок не было." .. Colors.Reset -- ИИ перевод
-L["EnchanterClearHistoryButton"] = "Очистить историю" -- ИИ перевод
-L["EnchanterHistoryCleared"] = "История разборки очищена." -- ИИ перевод
-L["EnchanterSplitButton"] = "Открыть окно раздела" -- ИИ перевод
+-- История разборки -- AI translated
+L["SettingsSectionEnchanterHistory"] = Colors.iNIF .. "История разборки" -- AI translated
+L["EnchanterHistoryEmpty"] = Colors.Gray .. "В этой сессии разборок не было." .. Colors.Reset -- AI translated
+L["EnchanterClearHistoryButton"] = "Очистить историю" -- AI translated
+L["EnchanterHistoryCleared"] = "История разборки очищена." -- AI translated
+L["EnchanterSplitButton"] = "Открыть окно раздела" -- AI translated
 
--- Обнаружение разборки + Раздел (Frames) -- ИИ перевод
-L["EnchanterResultPartyMsg"] = "[iNIF]: Разобрано -> %s" -- ИИ перевод
-L["EnchanterHistoryItemDE"] = "Разобрано в: " -- ИИ перевод
-L["EnchanterSplitTitle"] = "Раздел материалов" -- ИИ перевод
-L["EnchanterSplitNoMats"] = "В этой сессии материалов не записано." -- ИИ перевод
-L["EnchanterSplitTotal"] = "Всего материалов:" -- ИИ перевод
-L["EnchanterSplitPerPlayer"] = "На игрока (%d участников):" -- ИИ перевод
+-- Обнаружение разборки + Раздел (Frames) -- AI translated
+L["EnchanterResultPartyMsg"] = "[iNIF]: Разобрано -> %s" -- AI translated
+L["EnchanterHistoryItemDE"] = "Разобрано в: " -- AI translated
+L["EnchanterSplitTitle"] = "Раздел материалов" -- AI translated
+L["EnchanterSplitNoMats"] = "В этой сессии материалов не записано." -- AI translated
+L["EnchanterSplitTotal"] = "Всего материалов:" -- AI translated
+L["EnchanterSplitPerPlayer"] = "На игрока (%d участников):" -- AI translated
 
 -- ╭────────────────────────────────────────────────────────────────────────────────╮
 -- │                      Панель настроек - Обнаружение ниндзя                    │
 -- ╰────────────────────────────────────────────────────────────────────────────────╯
-L["SettingsSectionNinjaDetection"] = Colors.iNIF .. "Обнаружение ниндзя" -- ИИ перевод
-L["SettingsNinjaDetection"] = "Включить обнаружение ниндзя" -- ИИ перевод
-L["SettingsNinjaDetectionDesc"] = Colors.Gray .. "Предупреждать, когда кто-то бросает Нужно на броню, которую не может надеть." .. Colors.Reset -- ИИ перевод
-L["SettingsNinjaAnnounce"] = "Объявлять ниндзя в группу/рейд" -- ИИ перевод
-L["SettingsNinjaAnnounceDesc"] = Colors.Gray .. "Отправлять предупреждение в чат группы/рейда при обнаружении ниндзя." .. Colors.Reset -- ИИ перевод
-L["NinjaDetected"] = Colors.Red .. "НИНДЗЯ: " .. Colors.Reset .. "%s (%s) бросил Нужно на %s — не может надеть %s броню!" -- ИИ перевод
-L["NinjaPartyMsg"] = "[iNIF]: Внимание: %s бросил Нужно на %s — этот класс не может надеть %s броню" -- ИИ перевод
-L["NinjaNoIncidents"] = "В этой сессии инцидентов ниндзя не зафиксировано." -- ИИ перевод
-L["NinjaIncidentsHeader"] = Colors.Red .. "Инциденты ниндзя:" .. Colors.Reset -- ИИ перевод
+L["SettingsSectionNinjaDetection"] = Colors.iNIF .. "Обнаружение ниндзя" -- AI translated
+L["SettingsNinjaDetection"] = "Включить обнаружение ниндзя" -- AI translated
+L["SettingsNinjaDetectionDesc"] = Colors.Gray .. "Предупреждать, когда кто-то бросает Нужно на броню, которую не может надеть." .. Colors.Reset -- AI translated
+L["SettingsNinjaAnnounce"] = "Объявлять ниндзя в группу/рейд" -- AI translated
+L["SettingsNinjaAnnounceDesc"] = Colors.Gray .. "Отправлять предупреждение в чат группы/рейда при обнаружении ниндзя." .. Colors.Reset -- AI translated
+L["NinjaDetected"] = Colors.Red .. "НИНДЗЯ: " .. Colors.Reset .. "%s (%s) бросил Нужно на %s — не может надеть %s броню!" -- AI translated
+L["NinjaPartyMsg"] = "[iNIF]: Внимание: %s бросил Нужно на %s — этот класс не может надеть %s броню" -- AI translated
+L["NinjaNoIncidents"] = "В этой сессии инцидентов ниндзя не зафиксировано." -- AI translated
+L["NinjaIncidentsHeader"] = Colors.Red .. "Инциденты ниндзя:" .. Colors.Reset -- AI translated
 
 -- ╭────────────────────────────────────────────────────────────────────────────────╮
 -- │                      Панель настроек - Трекер бросков                        │
 -- ╰────────────────────────────────────────────────────────────────────────────────╯
-L["SettingsSectionRollTracker"] = Colors.iNIF .. "Трекер бросков" -- ИИ перевод
-L["SettingsRollTracker"] = "Включить трекер бросков" -- ИИ перевод
-L["SettingsRollTrackerDesc"] = Colors.Gray .. "Сохранять результаты бросков персонажа за десять последних прохождений подземелий." .. Colors.Reset -- ИИ перевод
-L["RollTrackerShowButton"] = "Открыть трекер бросков" -- ИИ перевод
-L["RollTrackerTitle"] = "Трекер бросков" -- ИИ перевод
-L["RollTrackerDungeons"] = "Недавние подземелья" -- ИИ перевод
-L["RollTrackerNoDungeons"] = "Подземелья появятся здесь после входа в них." -- ИИ перевод
-L["RollTrackerOtherLoot"] = "Другая добыча" -- ИИ перевод
-L["RollTrackerThisSession"] = "Текущая сессия" -- ИИ перевод
-L["RollTrackerInProgress"] = "В процессе" -- ИИ перевод
-L["RollTrackerEmpty"] = "Броски ещё не записаны." -- ИИ перевод
-L["RollTrackerPlayer"] = "Игрок" -- ИИ перевод
-L["RollTrackerNeed"] = "Нужно" -- ИИ перевод
-L["RollTrackerGreed"] = "Не откажусь" -- ИИ перевод
-L["RollTrackerPass"] = "Пас" -- ИИ перевод
-L["RollTooltipEmpty"] = "Пока никто не выбрал этот вариант."
-L["RollTooltipIdentical"] = "Выбор игроков для этого экземпляра неизвестен."
-L["RollShareButton"] = "В чат"
-L["RollShareHint"] = "Выберите, куда отправить ссылку на предмет и сведения о броске."
-L["RollShareWinner"] = "%s выигрывает %s"
-L["RollShareCounts"] = "Нужно %d / Не откажусь %d / Пас %d"
-L["RollShareNoItem"] = "Для этого броска нет ссылки на предмет."
-L["RollShareNoRoom"] = "Ссылка на предмет слишком длинная для чата."
-L["RollReportLink"] = "В чат"
-L["RollReportDestination"] = "Канал чата"
-L["RollReportInstance"] = "Подземелье"
-L["RollReportSay"] = "Сказать"
-L["RollReportWhisper"] = "Личное сообщение"
-L["RollReportRecipient"] = "Введите имя персонажа"
-L["RollReportPreview"] = "Предпросмотр отчёта"
-L["RollReportSend"] = "Отправить отчёт"
-L["RollReportCopy"] = "Выделить текст"
-L["RollReportCopyHint"] = "Нажмите Ctrl+C, чтобы скопировать выделенный отчёт."
-L["RollReportDestinationGone"] = "Этот канал больше недоступен. Выберите другой."
-L["RollReportSendFailed"] = "Чат прервал отправку после %d строк. Остальные строки можно скопировать из предпросмотра."
-L["RollReportPlayerLine"] = "Броски %d / Среднее %s / Победы %d"
-L["RollReportHighlightLine"] = "Макс. %d / Мин. %d · 100 ×%d / 1 ×%d"
-L["RollTrackerChoices"] = "Ответы" -- ИИ перевод
-L["RollTrackerDice"] = "Броски" -- ИИ перевод
-L["RollTrackerAverage"] = "Среднее" -- ИИ перевод
-L["RollTrackerWins"] = "Побед" -- ИИ перевод
-L["RollTrackerGroupTotal"] = "Итого по группе" -- ИИ перевод
-L["RollTrackerAllDungeons"] = "Все подземелья" -- ИИ перевод
-L["RollTrackerSavedRuns"] = "Всего прохождений: %d" -- ИИ перевод
-L["RollTrackerPlayers"] = "Игроки" -- ИИ перевод
-L["RollTrackerHighlights"] = "Рекорды" -- ИИ перевод
-L["RollTrackerHighest"] = "Лучший бросок" -- ИИ перевод
-L["RollTrackerLowest"] = "Худший бросок" -- ИИ перевод
-L["RollTrackerHundreds"] = "Выпало 100" -- ИИ перевод
-L["RollTrackerOnes"] = "Выпала 1" -- ИИ перевод
-L["RollTrackerTied"] = "%s +%d" -- ИИ перевод
-L["RollTrackerDistribution"] = "Распределение бросков" -- ИИ перевод
-L["RollTrackerNoHighlights"] = "Рекорды появятся после следующего записанного броска." -- ИИ перевод
-L["RollTrackerHighlightCoverage"] = "Учтено бросков: %d из %d." -- ИИ перевод
-L["RollTrackerLootWon"] = "Выигранная добыча" -- ИИ перевод
-L["RollTrackerWinner"] = "Победитель" -- ИИ перевод
-L["RollTrackerNoWinners"] = "Победители ещё не записаны." -- ИИ перевод
-L["WhatsNewOpen"] = "Что нового"
-L["WhatsNewTitle"] = "Что нового в iNeedIfYouNeed v%s"
-L["WhatsNewIntro"] = "Трекер бросков в подземельях и ссылки на добычу"
-L["WhatsNewTrackerTitle"] = "Трекер бросков"
-L["WhatsNewTracker"] = "Смотрите статистику игроков, результаты бросков и победителей за последние 10 прохождений подземелий. Нажмите значок у мини-карты левой кнопкой или введите /inif tracker."
-L["WhatsNewRollsTitle"] = "Текущие броски"
-L["WhatsNewRolls"] = "Наведите курсор на «Нужно», «Не откажусь» или «Пас», чтобы увидеть игроков, их цвета классов и роли в группе. Пасы теперь учитываются при отслеживании бросков."
-L["WhatsNewShareTitle"] = "Ссылки на добычу в чате"
-L["WhatsNewShare"] = "Выберите канал чата для результатов добычи, статистики игроков или рекордов. В отчёте каждому игроку отведена отдельная строка."
-L["WhatsNewSettingsTitle"] = "Поиск по настройкам"
-L["WhatsNewSettings"] = "Пользуйтесь поиском по настройкам. Для уведомлений и вывода в чат есть отдельные страницы."
-L["WhatsNewDismiss"] = "Понятно"
+L["SettingsSectionRollTracker"] = Colors.iNIF .. "Трекер бросков" -- AI translated
+L["SettingsRollTracker"] = "Включить трекер бросков" -- AI translated
+L["SettingsRollTrackerDesc"] = Colors.Gray .. "Сохранять результаты бросков персонажа за десять последних прохождений подземелий." .. Colors.Reset -- AI translated
+L["RollTrackerShowButton"] = "Открыть трекер бросков" -- AI translated
+L["RollTrackerTitle"] = "Трекер бросков" -- AI translated
+L["RollTrackerDungeons"] = "Недавние подземелья" -- AI translated
+L["RollTrackerNoDungeons"] = "Подземелья появятся здесь после входа в них." -- AI translated
+L["RollTrackerOtherLoot"] = "Другая добыча" -- AI translated
+L["RollTrackerThisSession"] = "Текущая сессия" -- AI translated
+L["RollTrackerInProgress"] = "В процессе" -- AI translated
+L["RollTrackerEmpty"] = "Броски ещё не записаны." -- AI translated
+L["RollTrackerPlayer"] = "Игрок" -- AI translated
+L["RollTrackerNeed"] = "Нужно" -- AI translated
+L["RollTrackerGreed"] = "Не откажусь" -- AI translated
+L["RollTrackerPass"] = "Пас" -- AI translated
+L["RollTooltipEmpty"] = "Пока никто не выбрал этот вариант." -- AI translated
+L["RollTooltipIdentical"] = "Выбор игроков для этого экземпляра неизвестен." -- AI translated
+L["RollShareButton"] = "В чат" -- AI translated
+L["RollShareHint"] = "Выберите, куда отправить ссылку на предмет и сведения о броске." -- AI translated
+L["RollShareWinner"] = "%s выигрывает %s" -- AI translated
+L["RollShareCounts"] = "Нужно %d / Не откажусь %d / Пас %d" -- AI translated
+L["RollShareNoItem"] = "Для этого броска нет ссылки на предмет." -- AI translated
+L["RollShareNoRoom"] = "Ссылка на предмет слишком длинная для чата." -- AI translated
+L["RollReportLink"] = "В чат" -- AI translated
+L["RollReportDestination"] = "Канал чата" -- AI translated
+L["RollReportInstance"] = "Подземелье" -- AI translated
+L["RollReportSay"] = "Сказать" -- AI translated
+L["RollReportWhisper"] = "Личное сообщение" -- AI translated
+L["RollReportRecipient"] = "Введите имя персонажа" -- AI translated
+L["RollReportPreview"] = "Предпросмотр отчёта" -- AI translated
+L["RollReportSend"] = "Отправить отчёт" -- AI translated
+L["RollReportCopy"] = "Выделить текст" -- AI translated
+L["RollReportCopyHint"] = "Нажмите Ctrl+C, чтобы скопировать выделенный отчёт." -- AI translated
+L["RollReportDestinationGone"] = "Этот канал больше недоступен. Выберите другой." -- AI translated
+L["RollReportSendFailed"] = "Чат прервал отправку после %d строк. Остальные строки можно скопировать из предпросмотра." -- AI translated
+L["RollReportWhisperProgress"] = "Отправка отчёта шёпотом (%d из %d строк)." -- AI translated
+L["RollReportWhisperUnconfirmed"] = "Отправка шёпотом остановилась. Подтверждено строк: %d. Остальные строки можно скопировать из предпросмотра." -- AI translated
+L["RollReportPlayerLine"] = "Броски %d / Среднее %s / Победы %d" -- AI translated
+L["RollReportHighlightLine"] = "Макс. %d / Мин. %d · 100 ×%d / 1 ×%d" -- AI translated
+L["RollTrackerChoices"] = "Ответы" -- AI translated
+L["RollTrackerDice"] = "Броски" -- AI translated
+L["RollTrackerAverage"] = "Среднее" -- AI translated
+L["RollTrackerWins"] = "Побед" -- AI translated
+L["RollTrackerGroupTotal"] = "Итого по группе" -- AI translated
+L["RollTrackerAllDungeons"] = "Все подземелья" -- AI translated
+L["RollTrackerSavedRuns"] = "Всего прохождений: %d" -- AI translated
+L["RollTrackerPlayers"] = "Игроки" -- AI translated
+L["RollTrackerHighlights"] = "Рекорды" -- AI translated
+L["RollTrackerHighest"] = "Лучший бросок" -- AI translated
+L["RollTrackerLowest"] = "Худший бросок" -- AI translated
+L["RollTrackerHundreds"] = "Выпало 100" -- AI translated
+L["RollTrackerOnes"] = "Выпала 1" -- AI translated
+L["RollTrackerTied"] = "%s +%d" -- AI translated
+L["RollTrackerDistribution"] = "Распределение бросков" -- AI translated
+L["RollTrackerNoHighlights"] = "Рекорды появятся после следующего записанного броска." -- AI translated
+L["RollTrackerHighlightCoverage"] = "Учтено бросков: %d из %d." -- AI translated
+L["RollTrackerLootWon"] = "Выигранная добыча" -- AI translated
+L["RollTrackerWinner"] = "Победитель" -- AI translated
+L["RollTrackerNoWinners"] = "Победители ещё не записаны." -- AI translated
+L["WhatsNewOpen"] = "Что нового" -- AI translated
+L["WhatsNewTitle"] = "Что нового в iNeedIfYouNeed v%s" -- AI translated
+L["WhatsNewIntro"] = "Трекер бросков в подземельях и ссылки на добычу" -- AI translated
+L["WhatsNewTrackerTitle"] = "Трекер бросков" -- AI translated
+L["WhatsNewTracker"] = "Смотрите статистику игроков, результаты бросков и победителей за последние 10 прохождений подземелий. Нажмите значок у мини-карты левой кнопкой или введите /inif tracker." -- AI translated
+L["WhatsNewRollsTitle"] = "Текущие броски" -- AI translated
+L["WhatsNewRolls"] = "Наведите курсор на «Нужно», «Не откажусь» или «Пас», чтобы увидеть игроков, их цвета классов и роли в группе. Пасы теперь учитываются при отслеживании бросков." -- AI translated
+L["WhatsNewShareTitle"] = "Ссылки на добычу в чате" -- AI translated
+L["WhatsNewShare"] = "Выберите канал чата для результатов добычи, статистики игроков или рекордов. В отчёте каждому игроку отведена отдельная строка." -- AI translated
+L["WhatsNewSettingsTitle"] = "Поиск по настройкам" -- AI translated
+L["WhatsNewSettings"] = "Пользуйтесь поиском по настройкам. Для уведомлений и вывода в чат есть отдельные страницы." -- AI translated
+L["WhatsNewDismiss"] = "Понятно" -- AI translated
 
 -- ╭────────────────────────────────────────────────────────────────────────────────╮
 -- │                              Вывод в чат                                      │
 -- ╰────────────────────────────────────────────────────────────────────────────────╯
-L["SectionChatOutput"] = "Вывод в чат" -- ИИ перевод
-L["ChatFrameAlwaysOn"] = "(всегда включён)" -- ИИ перевод
+L["SectionChatOutput"] = "Вывод в чат" -- AI translated
+L["ChatFrameAlwaysOn"] = "(всегда включён)" -- AI translated

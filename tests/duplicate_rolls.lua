@@ -657,6 +657,92 @@ end
 
 do
     reset()
+    iNIFDB.rollTracker = false
+    local originalInfo, originalRoll = GetLootRollItemInfo, RollOnLoot
+    local originalConfirm, originalHide = ConfirmLootRoll, StaticPopup_Hide
+    local confirmed, dismissed = {}, {}
+    local bindOnPickup, canNeed, canGreed = true, true, true
+    local confirmDuringRoll, confirmAllowed = false, true
+    local quickLoot, ruleLinks = iNIFCharDB.quickLoot, iNIFCharDB.quickLootLinks
+    quickLoot["Test Item"], ruleLinks["Test Item"] = 1, link
+    function GetLootRollItemInfo() return 1, "Test Item", 1, 2, bindOnPickup, canNeed, canGreed end
+    function RollOnLoot(id, choice)
+        originalRoll(id, choice)
+        if confirmDuringRoll then event("CONFIRM_LOOT_ROLL", id, choice) end
+    end
+    function ConfirmLootRoll(id, choice)
+        if not confirmAllowed then error("confirmation unavailable") end
+        confirmed[#confirmed + 1] = { id = id, choice = choice }
+    end
+    function StaticPopup_Hide(kind, id)
+        assert(kind == "CONFIRM_LOOT_ROLL")
+        dismissed[#dismissed + 1] = id
+    end
+    local function quickStart(id, itemLink)
+        itemLinks[id] = itemLink or link
+        event("START_LOOT_ROLL", id, 60000)
+    end
+
+    confirmDuringRoll = true
+    quickStart(120)
+    assert(#confirmed == 1 and confirmed[1].id == 120 and confirmed[1].choice == 1
+        and not iNIF.activeRolls[120], "QuickLoot confirms Need even with the Roll Tracker off")
+    advance(0.01)
+    assert(#dismissed == 1 and dismissed[1] == 120, "only the accepted roll's dialog is dismissed")
+
+    confirmDuringRoll = false
+    quickLoot["Test Item"] = 2
+    quickStart(121)
+    quickStart(122)
+    event("CONFIRM_LOOT_ROLL", 121, 1)
+    event("CONFIRM_LOOT_ROLL", 122, 2)
+    event("CONFIRM_LOOT_ROLL", 122, 2)
+    event("CONFIRM_LOOT_ROLL", 121, 2)
+    assert(#confirmed == 3 and confirmed[2].id == 122 and confirmed[3].id == 121,
+        "identical drops each confirm once, for the matching roll ID and Greed choice")
+
+    quickStart(123, link:gsub("item:123", "item:234"))
+    event("CONFIRM_LOOT_ROLL", 123, 2)
+    bindOnPickup = false
+    quickStart(124)
+    event("CONFIRM_LOOT_ROLL", 124, 2)
+    bindOnPickup, canGreed = true, false
+    quickStart(125)
+    event("CONFIRM_LOOT_ROLL", 125, 2)
+    canGreed = true
+    quickStart(126)
+    event("CANCEL_LOOT_ROLL", 126)
+    event("CONFIRM_LOOT_ROLL", 126, 2)
+    quickStart(127)
+    event("CANCEL_ALL_LOOT_ROLLS")
+    event("CONFIRM_LOOT_ROLL", 127, 2)
+    quickStart(128)
+    quickLoot["Test Item"] = 3
+    event("CONFIRM_LOOT_ROLL", 128, 2)
+    quickStart(129)
+    event("CONFIRM_LOOT_ROLL", 129, 2)
+    event("CANCEL_LOOT_ROLL", 129)
+    assert(#confirmed == 3, "different items, BoE items, unavailable choices, cancelled rolls, and Monitor stay manual")
+
+    quickLoot["Test Item"], confirmAllowed = 2, false
+    quickStart(130)
+    event("CONFIRM_LOOT_ROLL", 130, 2)
+    advance(0.01)
+    assert(#confirmed == 3 and #dismissed == 3, "an unavailable confirmation leaves the game dialog open")
+    confirmAllowed = true
+    quickStart(131)
+    advance(60.01)
+    event("CONFIRM_LOOT_ROLL", 131, 2)
+    assert(#confirmed == 3, "expired confirmations stay manual")
+
+    quickLoot["Test Item"], ruleLinks["Test Item"] = nil, nil
+    GetLootRollItemInfo, RollOnLoot = originalInfo, originalRoll
+    ConfirmLootRoll, StaticPopup_Hide = originalConfirm, originalHide
+    print("PASS: QuickLoot confirms only eligible bind-on-pickup Need and Greed rolls")
+end
+
+do
+    reset()
     dungeonName, dungeonMap, currentInstanceType = "Dice Test Dungeon", 301, "party"
     event("PLAYER_ENTERING_WORLD", false, false)
     local run = iNIFCharDB.dungeonRolls[1]
@@ -829,19 +915,85 @@ do
     recipient:SetText("  First Player  ")
     recipient:OnTextChanged()
     assert(send:IsEnabled(), "entering the full Forever name enables whispering")
+    -- Advance report timers independently of any deferred loot-frame work.
+    local rollTimers, rollTime = timers, now
+    timers = {}
     sent = {}
+    local highlightsReport = report.lines
     local sendChat = C_ChatInfo.SendChatMessage
     C_ChatInfo.SendChatMessage = function(...)
         if #sent == 1 then return false end
         sendChat(...)
     end
     send:OnClick()
+    report:OnEvent("CHAT_MSG_WHISPER_INFORM", sent[1][1], "First-Player-Forever")
+    advance(2.7)
     assert(#sent == 1 and sent[1][2] == "WHISPER" and sent[1][3] == "First Player"
         and report:IsShown() and not send:IsEnabled() and report.reportText:find(report.lines[2], 1, true)
         and not report.reportText:find(report.lines[1], 1, true),
         "if the chat rejects a line, the unsent lines remain available to copy")
     send:OnClick()
     assert(#sent == 1, "another click cannot resend the lines that already went out")
+
+    local function prepareWhisper(linesToSend)
+        report:Open(linesToSend, iNIF.L.RollTrackerPlayers, "Dice Test Dungeon")
+        ChildWithText(report, "Party"):OnClick()
+        reportChannelChoices[iNIF.L.RollReportWhisper]()
+        recipient:SetText("First Player")
+        recipient:OnTextChanged()
+    end
+
+    local tenPlayerReport, sendTimes = {}, {}
+    for index = 1, 11 do tenPlayerReport[index] = lines[index] end
+    sent = {}
+    C_ChatInfo.SendChatMessage = function(...)
+        -- Model a server that silently drops a fifth whisper in ten seconds.
+        local recent = 0
+        for _, sentAt in ipairs(sendTimes) do
+            if now - sentAt < 10 then recent = recent + 1 end
+        end
+        if recent >= 4 then return end
+        sendTimes[#sendTimes + 1] = now
+        sendChat(...)
+    end
+    prepareWhisper(tenPlayerReport)
+    advance(3)
+    send:OnClick()
+    assert(#sent == 1 and sent[1][1] == tenPlayerReport[1] and not send:IsEnabled(),
+        "the header goes first and duplicate send clicks are disabled")
+    report:OnEvent("CHAT_MSG_WHISPER_INFORM", hidden, "First Player")
+    report:OnEvent("CHAT_MSG_WHISPER_INFORM", tenPlayerReport[1], "Wrong Player")
+    advance(4)
+    assert(#sent == 1, "unrelated or unreadable echoes cannot advance the report")
+    report:OnEvent("CHAT_MSG_WHISPER_INFORM", tenPlayerReport[1], "First-Player-InternalRealm")
+    report:Hide()
+    advance(2.5)
+    assert(#sent == 1)
+    advance(0.2)
+    report:Open({ "Another report" }, "Another title", "Another dungeon")
+    assert(report.lines == tenPlayerReport, "reopening the popup cannot replace an in-flight whisper report")
+    for index = 2, #tenPlayerReport do
+        assert(#sent == index and sent[index][1] == tenPlayerReport[index] and sent[index][3] == "First Player",
+            "each row is received in order within the whisper budget")
+        report:OnEvent("CHAT_MSG_WHISPER_INFORM", sent[index][1], "First Player")
+        if index < #tenPlayerReport then advance(2.7) end
+    end
+    assert(not report:IsShown(), "the report closes after all ten player rows are echoed")
+
+    sent = {}
+    C_ChatInfo.SendChatMessage = sendChat
+    prepareWhisper(highlightsReport)
+    advance(3)
+    send:OnClick()
+    report:OnEvent("CHAT_MSG_WHISPER_INFORM", sent[1][1], "First Player")
+    advance(2.7)
+    report:Hide()
+    advance(16)
+    report:Open({ "Another report" }, "Another title", "Another dungeon")
+    assert(#sent == 2 and report:IsShown() and not send:IsEnabled()
+        and report.reportText == table.concat(highlightsReport, "\n", 2),
+        "a silently dropped row stops the queue and restores the copyable remainder after reopening")
+    timers, now = rollTimers, rollTime
     C_ChatInfo, GetChannelList = nil, nil
     IsInGuild = savedIsInGuild
     CHAT_MSG_WHISPER = incomingLabel
