@@ -61,16 +61,7 @@ function iNIF.CreateTimerWindow()
     local pos = iNIFDB.monitorWindow
     frame:SetPoint(pos.point, UIParent, pos.relativeTo, pos.xOffset, pos.yOffset)
 
-    frame:SetBackdrop({
-        bgFile = "Interface\\DialogFrame\\UI-DialogBox-Background",
-        edgeFile = "Interface\\DialogFrame\\UI-DialogBox-Border",
-        tile = true,
-        tileSize = 32,
-        edgeSize = 32,
-        insets = {left = 11, right = 12, top = 12, bottom = 11},
-    })
-    frame:SetBackdropColor(0, 0, 0, 0.9)
-    frame:SetBackdropBorderColor(1, 0.5, 0, 1)
+    iNIF.SettingsStyle.Surface(frame)
     frame:SetFrameStrata("HIGH")
     frame:SetMovable(true)
     frame:EnableMouse(true)
@@ -89,20 +80,15 @@ function iNIF.CreateTimerWindow()
     frame:Hide()
 
     -- Title bar
-    local title = frame:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
-    title:SetPoint("TOP", frame, "TOP", 0, -14)
-    title:SetText(Colors.iNIF .. L["MonitorWindowTitle"])
-
-    -- Close button
-    local closeBtn = CreateFrame("Button", nil, frame, "UIPanelCloseButton")
-    closeBtn:SetPoint("TOPRIGHT", frame, "TOPRIGHT", -5, -5)
-    closeBtn:SetSize(24, 24)
-    closeBtn:SetScript("OnClick", function()
+    local header = iNIF.SettingsStyle.Header(frame, 34, function()
         frame:Hide()
         if iNIFDB.debug then
             print(L["DebugPrefix"] .. L["MonitorWindowHidden"])
         end
     end)
+    local title = header:CreateFontString(nil, "OVERLAY", "GameFontHighlightLarge")
+    title:SetPoint("LEFT", 14, 0)
+    title:SetText(Colors.iNIF .. L["MonitorWindowTitle"])
 
     -- Content area for roll entries
     local content = CreateFrame("Frame", nil, frame)
@@ -208,6 +194,9 @@ function iNIF.SetDebugMode(enabled, announce)
     enabled = enabled and true or false
     iNIFDB.debug = enabled
     iNIF.UpdateAllCheckboxes("debug", enabled)
+    if iNIF.SettingsFrame and iNIF.SettingsFrame.RefreshAboutBuildInfo then
+        iNIF.SettingsFrame:RefreshAboutBuildInfo()
+    end
 
     if iNIF.timerWindow then
         if enabled or not iNIFDB.hideMonitorWindow then

@@ -40,6 +40,7 @@ local function widget(parent)
     function methods:EnableMouseWheel(value) self.mouseWheel = value end
     function methods:GetChildren() return unpack(self.children or {}) end
     function methods:CreateTexture() return widget() end
+    function methods:CreateLine() return widget() end
     function methods:CreateFontString() return widget() end
     function methods:HookScript(event, run)
         local previous = self[event]
@@ -613,9 +614,19 @@ do
     assert(content.children[2].labels[7].text == "—", "old runs keep their choice totals and show no dice average")
     details.children[5]:OnClick()
     assert(content.children[2].itemLink == link, "the Loot Won view shows the selected run's item links")
+    assert(content.children[1].labels[3].text == iNIF.L.RollTrackerRollType
+        and content.children[2].labels[3].text == iNIF.L.RollTrackerGreed,
+        "Loot Won shows the recorded winning choice from a saved dungeon run")
     details.children[3]:OnClick()
     sidebar.children[4]:OnClick()
     assert(tracker.selected == iNIF.rollTracker)
+    details.children[5]:OnClick()
+    assert(content.children[2].labels[3].text == "—", "an unrecorded winning choice is shown as unknown")
+    event("CHAT_MSG_LOOT", "First Player has selected Greed for: " .. raidLink)
+    advance(0)
+    assert(content.children[2].labels[3].text == iNIF.L.RollTrackerGreed,
+        "a late winning choice updates the open Loot Won tab")
+    details.children[3]:OnClick()
     iNIF.ToggleRollTracker()
     assert(not tracker:IsShown())
 
@@ -1200,6 +1211,7 @@ do
     assert(hasTank, "the Roll Tracker renders saved roles and class colors after the group changes")
     details.children[5]:OnClick()
     assert(content.children[2].labels[2].text == tank, "loot winners use the saved player details")
+    assert(content.children[2].labels[3].text == iNIF.L.RollTrackerNeed, "a Need winner shows Need")
     local chatMessage
     C_ChatInfo = { SendChatMessage = function(message, chatType)
         assert(chatType == "SAY")
@@ -1274,17 +1286,17 @@ end
 
 do
     reset()
-    iNIFDB.whatsNewSeenVersion = nil
+    iNIFDB.whatsNewSeenVersion = "0.6.1"
     event("PLAYER_LOGIN")
     assert(not iNIF.WhatsNewFrame, "What's New waits for login initialization")
     advance(0.51)
     local whatsNew = assert(iNIF.WhatsNewFrame)
-    assert(whatsNew:IsShown(), "the login handler opens unseen release highlights")
+    assert(whatsNew:IsShown(), "the login handler opens the new release highlights after an upgrade")
     whatsNew:Hide()
     reset()
     event("PLAYER_LOGIN")
     advance(0.51)
-    assert(not whatsNew:IsShown() and iNIFDB.whatsNewSeenVersion == "0.6.1",
+    assert(not whatsNew:IsShown() and iNIFDB.whatsNewSeenVersion == "0.7.1",
         "later logins honor the account's dismissal")
     print("PASS: login presents What's New once for this account and release")
 end

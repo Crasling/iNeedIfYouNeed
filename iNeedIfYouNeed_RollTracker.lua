@@ -39,7 +39,11 @@ local playerColumns = {
     { x = 427, width = 59, align = "CENTER" },
     { x = 486, width = 46, align = "CENTER" },
 }
-local lootColumns = { { x = 0, width = 310 }, { x = 318, width = 156 } }
+local lootColumns = {
+    { x = 0, width = 242 },
+    { x = 250, width = 134 },
+    { x = 392, width = 82 },
+}
 local fullRow = { { x = 0, width = contentWidth } }
 local sortKeys = { "name", "needs", "greeds", "passes", "choices", "diceCount", "average", "wins" }
 local views = {
@@ -191,8 +195,8 @@ local function CreateRollReportWindow(parent)
     table.insert(UISpecialFrames, frame:GetName())
     parent:HookScript("OnHide", function() frame:Hide() end)
 
-    local function Button(label, width, point, x, y, owner)
-        local button = CreateFrame("Button", nil, owner or frame, "BackdropTemplate")
+    local function Button(label, width, point, x, y)
+        local button = CreateFrame("Button", nil, frame, "BackdropTemplate")
         button:SetSize(width, 28)
         button:SetPoint(point, x, y)
         style.Button(button)
@@ -200,19 +204,13 @@ local function CreateRollReportWindow(parent)
         return button
     end
 
-    local header = CreateFrame("Frame", nil, frame, "BackdropTemplate")
-    header:SetPoint("TOPLEFT", 1, -1)
-    header:SetPoint("TOPRIGHT", -1, -1)
-    header:SetHeight(60)
-    style.Surface(header, true)
-    local title = CreateLabel(header, "GameFontNormalLarge", 480)
+    local header = style.Header(frame, 60)
+    local title = CreateLabel(header, "GameFontHighlightLarge", 480)
     title:SetPoint("TOPLEFT", 17, -11)
     title:SetText(L["RollReportLink"])
     local context = CreateLabel(header, "GameFontHighlightSmall", 488)
     context:SetPoint("TOPLEFT", 17, -36)
     context:SetTextColor(0.78, 0.72, 0.61)
-    local close = Button("×", 28, "TOPRIGHT", -12, -12, header)
-    close:SetScript("OnClick", function() frame:Hide() end)
 
     local destinationLabel = CreateLabel(frame, "GameFontHighlightSmall")
     destinationLabel:SetPoint("TOPLEFT", 18, -75)
@@ -485,7 +483,7 @@ local function CreateHighlightsPanel(parent)
         local card = CreateFrame("Frame", nil, data, "BackdropTemplate")
         card:SetPoint("TOPLEFT", (index - 1) * 134, 0)
         card:SetSize(130, 68)
-        style.Surface(card, true)
+        style.Surface(card, false, "raised")
         local label = CreateLabel(card, "GameFontNormalSmall", 114)
         label:SetPoint("TOPLEFT", 8, -8)
         label:SetText(L[key])
@@ -581,36 +579,25 @@ local function CreateRollTrackerWindow()
     style.Surface(frame)
     table.insert(UISpecialFrames, frame:GetName())
 
-    local header = CreateFrame("Frame", nil, frame, "BackdropTemplate")
-    header:SetPoint("TOPLEFT", 1, -1)
-    header:SetPoint("TOPRIGHT", -1, -1)
-    header:SetHeight(40)
+    local header = style.AppHeader(frame, L["RollTrackerTitle"])
     header:EnableMouse(true)
     header:RegisterForDrag("LeftButton")
     header:SetScript("OnDragStart", function() frame:StartMoving() end)
     header:SetScript("OnDragStop", function() frame:StopMovingOrSizing() end)
-    style.Surface(header, true)
-
-    local title = CreateLabel(header, "GameFontNormalLarge")
-    title:SetPoint("LEFT", 14, 0)
-    title:SetText(L["RollTrackerTitle"])
-
-    local close = CreateFrame("Button", nil, header, "BackdropTemplate")
-    close:SetSize(26, 26)
-    close:SetPoint("RIGHT", -7, 0)
-    style.Button(close)
-    close:SetText("X")
-    close:SetScript("OnClick", function() frame:Hide() end)
-
     local sidebar = CreateFrame("Frame", nil, frame, "BackdropTemplate")
-    sidebar:SetPoint("TOPLEFT", 10, -50)
-    sidebar:SetPoint("BOTTOMLEFT", 10, 10)
+    sidebar:SetPoint("TOPLEFT", 10, -68)
+    sidebar:SetPoint("BOTTOMLEFT", 10, 14)
     sidebar:SetWidth(224)
-    style.Surface(sidebar)
+    style.Surface(sidebar, false, "sidebar")
 
     local listTitle = CreateLabel(sidebar, "GameFontNormal")
     listTitle:SetPoint("TOPLEFT", 10, -10)
     listTitle:SetText(L["RollTrackerDungeons"])
+    local listRule = sidebar:CreateTexture(nil, "ARTWORK")
+    listRule:SetPoint("TOPLEFT", 8, -25)
+    listRule:SetPoint("TOPRIGHT", -8, -25)
+    listRule:SetHeight(1)
+    listRule:SetColorTexture(0.26, 0.21, 0.15, 0.90)
     local noRuns = CreateLabel(sidebar, "GameFontDisableSmall", 204)
     noRuns:SetPoint("TOPLEFT", 10, -33)
     noRuns:SetWordWrap(true)
@@ -618,10 +605,10 @@ local function CreateRollTrackerWindow()
 
     local details = CreateFrame("Frame", nil, frame, "BackdropTemplate")
     details:SetPoint("TOPLEFT", sidebar, "TOPRIGHT", 10, 0)
-    details:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", -10, 10)
-    style.Surface(details)
+    details:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", -10, 14)
+    style.Surface(details, false, "content")
 
-    local runTitle = CreateLabel(details, "GameFontNormalLarge", contentWidth)
+    local runTitle = CreateLabel(details, "GameFontHighlightLarge", contentWidth)
     runTitle:SetPoint("TOPLEFT", 12, -11)
     local summary = CreateLabel(details, "GameFontDisableSmall", contentWidth)
     summary:SetPoint("TOPLEFT", 12, -35)
@@ -638,16 +625,14 @@ local function CreateRollTrackerWindow()
     local viewButtons = {}
     frame.view = "players"
     for index, view in ipairs(views) do
-        local button = CreateFrame("Button", nil, details, "BackdropTemplate")
+        local button = CreateFrame("Button", nil, details)
         button:SetSize(132, 25)
         button:SetPoint("TOPLEFT", 12 + (index - 1) * 138, -57)
-        style.Button(button)
+        style.Navigation(button, true)
+        button.label = CreateLabel(button, "GameFontHighlight", 120, "CENTER")
+        button.label:SetPoint("CENTER")
+        button:SetFontString(button.label)
         button:SetText(L[view.label])
-        button.accent = button:CreateTexture(nil, "ARTWORK")
-        button.accent:SetPoint("BOTTOMLEFT", 1, 1)
-        button.accent:SetPoint("BOTTOMRIGHT", -1, 1)
-        button.accent:SetHeight(2)
-        button.accent:SetColorTexture(1, 0.59, 0.09, 1)
         local id = view.id
         button:SetScript("OnClick", function()
             frame.view = id
@@ -684,23 +669,15 @@ local function CreateRollTrackerWindow()
     local function SetRunLabel(index, run, name, subtitle)
         local button = runButtons[index]
         if not button then
-            button = CreateFrame("Button", nil, sidebar, "BackdropTemplate")
+            button = CreateFrame("Button", nil, sidebar)
             button:SetSize(208, 32)
-            style.Button(button)
+            style.Navigation(button)
             button:SetPoint("TOPLEFT", 8, -29 - (index - 1) * 35)
-            button.title = button:GetFontString()
-            button.title:ClearAllPoints()
+            button.title = CreateLabel(button, "GameFontHighlight", 190)
             button.title:SetPoint("TOPLEFT", 9, -5)
-            button.title:SetWidth(190)
-            button.title:SetWordWrap(false)
-            button.title:SetJustifyH("LEFT")
+            button:SetFontString(button.title)
             button.subtitle = CreateLabel(button, "GameFontDisableSmall", 190)
             button.subtitle:SetPoint("BOTTOMLEFT", 9, 4)
-            button.accent = button:CreateTexture(nil, "ARTWORK")
-            button.accent:SetPoint("TOPLEFT", 1, -1)
-            button.accent:SetPoint("BOTTOMLEFT", 1, 1)
-            button.accent:SetWidth(2)
-            button.accent:SetColorTexture(1, 0.59, 0.09, 1)
             button:SetScript("OnClick", function(self)
                 frame.selected = self.run
                 frame:Refresh(true)
@@ -710,7 +687,7 @@ local function CreateRollTrackerWindow()
         button.run = run
         button:SetText(name)
         button.subtitle:SetText(subtitle)
-        button.accent:SetShown(run == frame.selected)
+        style.SetSelected(button, button.title, run == frame.selected)
         button:Show()
     end
 
@@ -839,12 +816,13 @@ local function CreateRollTrackerWindow()
                     AddRow(fullRow, { titleText }, true)
                 end
                 hasWinners = true
-                AddRow(lootColumns, { L["RollTrackerLootWon"], L["RollTrackerWinner"] }, true)
+                AddRow(lootColumns, { L["RollTrackerLootWon"], L["RollTrackerWinner"], L["RollTrackerRollType"] }, true)
                 for index = #run.history, 1, -1 do
                     local win = run.history[index]
                     local player = run.players[iNIF.GetPlayerKey(win.winner)]
                     local winner = iNIF.FormatRollPlayerName(win.winner, player)
-                    AddRow(lootColumns, { win.itemLink, winner }, false, win, run.dungeon)
+                    local choice = iNIF.GetLootWinnerChoiceLabel(win.winnerChoice) or "—"
+                    AddRow(lootColumns, { win.itemLink, winner, choice }, false, win, run.dungeon)
                 end
             end
         end
@@ -890,7 +868,7 @@ local function CreateRollTrackerWindow()
         local showShare = selected ~= nil and not combined and self.view ~= "loot"
         for id, button in pairs(viewButtons) do
             button:SetShown(selected ~= nil)
-            button.accent:SetShown(id == self.view)
+            style.SetSelected(button, button.label, id == self.view)
         end
         for _, button in ipairs(sortButtons) do button:Hide() end
         scroll:SetShown(not showHighlights)

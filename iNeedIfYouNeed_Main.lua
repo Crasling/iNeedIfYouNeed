@@ -323,15 +323,6 @@ function iNIF.CreateiNIFStyleFrame(parent, width, height, anchor)
     local frame = CreateFrame("Frame", nil, parent, "BackdropTemplate")
     frame:SetSize(width, height)
     frame:SetPoint(unpack(anchor))
-    frame:SetBackdrop({
-        bgFile = "Interface\\BUTTONS\\WHITE8X8",
-        edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border",
-        tile = true,
-        tileSize = 16,
-        edgeSize = 16,
-        insets = {left = 4, right = 4, top = 4, bottom = 4},
-    })
-    frame:SetBackdropColor(0.018, 0.016, 0.012, 0.98)
-    frame:SetBackdropBorderColor(0.72, 0.44, 0.10, 0.95)
+    iNIF.SettingsStyle.Surface(frame)
     return frame
 end

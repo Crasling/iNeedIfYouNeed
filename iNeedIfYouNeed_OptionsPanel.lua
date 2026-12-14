@@ -18,6 +18,7 @@ local Print = function(...) return iNIF.Print(...) end
 local HasActiveRolls = function(...) return iNIF.HasActiveRolls(...) end
 local UpdateAllCheckboxes = iNIF.UpdateAllCheckboxes
 local BACKDROP_TEMPLATE = "BackdropTemplate"
+local ICON_PATH = "Interface\\AddOns\\iNeedIfYouNeed\\Images\\Logo_iNIF"
 
 function iNIF.CloseOtherAddonMenus()
     local iWR = _G.iWR
@@ -42,11 +43,110 @@ local PANEL_BACKDROP = {
     edgeSize = 1,
 }
 
-local function StyleSettingsSurface(frame, header)
+local PANEL_COLORS = {
+    window = { 0.023, 0.020, 0.017, 0.98 },
+    header = { 0.048, 0.039, 0.030, 0.98 },
+    sidebar = { 0.039, 0.033, 0.027, 0.98 },
+    content = { 0.027, 0.024, 0.021, 0.98 },
+    raised = { 0.057, 0.048, 0.038, 0.98 },
+    control = { 0.075, 0.061, 0.044, 0.98 },
+    controlBorder = { 0.36, 0.29, 0.20, 1 },
+    selected = { 0.15, 0.10, 0.047, 1 },
+    edge = { 0.38, 0.29, 0.18, 1 },
+    rule = { 0.26, 0.21, 0.15, 0.90 },
+    category = { 0.93, 0.75, 0.48 },
+    text = { 0.97, 0.92, 0.83 },
+    muted = { 0.77, 0.71, 0.62 },
+}
+
+local function StyleSettingsSurface(frame, header, role)
     frame:SetBackdrop(PANEL_BACKDROP)
-    frame:SetBackdropColor(header and 0.075 or 0.025, header and 0.058 or 0.023,
-        header and 0.035 or 0.020, 0.98)
-    frame:SetBackdropBorderColor(0.32, 0.25, 0.14, 1)
+    frame:SetBackdropColor(unpack(PANEL_COLORS[role or (header and "header" or "window")]))
+    if header or role == "sidebar" or role == "content" then frame:SetBackdropBorderColor(0, 0, 0, 0)
+    else frame:SetBackdropBorderColor(unpack(role and PANEL_COLORS.rule or PANEL_COLORS.edge)) end
+end
+
+local function AddPanelRule(parent, inset, y)
+    local rule = parent:CreateTexture(nil, "ARTWORK")
+    rule:SetPoint("BOTTOMLEFT", inset, y)
+    rule:SetPoint("BOTTOMRIGHT", -inset, y)
+    rule:SetHeight(1)
+    rule:SetColorTexture(unpack(PANEL_COLORS.rule))
+end
+
+local function CreateWindowHeader(frame, height, onClose)
+    local header = CreateFrame("Frame", nil, frame, BACKDROP_TEMPLATE)
+    header:SetPoint("TOPLEFT", 1, -1)
+    header:SetPoint("TOPRIGHT", -1, -1)
+    header:SetHeight(height)
+    StyleSettingsSurface(header, true)
+    AddPanelRule(header, 0, 0)
+    local close = CreateFrame("Button", nil, header)
+    close:SetSize(28, 28)
+    close:SetPoint("RIGHT", -9, 0)
+    local hover = close:CreateTexture(nil, "HIGHLIGHT")
+    hover:SetAllPoints(close)
+    hover:SetColorTexture(1, 0.72, 0.35, 0.12)
+    for _, direction in ipairs({ -1, 1 }) do
+        local line = close:CreateLine(nil, "ARTWORK")
+        line:SetStartPoint("CENTER", close, -4, direction * 4)
+        line:SetEndPoint("CENTER", close, 4, -direction * 4)
+        line:SetThickness(1.5)
+        line:SetColorTexture(unpack(PANEL_COLORS.text))
+    end
+    close:SetScript("OnClick", onClose or function() frame:Hide() end)
+    header.CloseButton = close
+    return header, close
+end
+
+local function CreateAppHeader(frame, context)
+    local header, close = CreateWindowHeader(frame, 57)
+    local logo = header:CreateTexture(nil, "ARTWORK")
+    logo:SetSize(30, 30)
+    logo:SetPoint("LEFT", 17, 0)
+    logo:SetTexture(ICON_PATH)
+
+    local title = header:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
+    title:SetPoint("TOPLEFT", 57, -10)
+    title:SetText(Title)
+    local subtitle = header:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    subtitle:SetPoint("TOPLEFT", title, "BOTTOMLEFT", 0, -5)
+    subtitle:SetWidth(380)
+    subtitle:SetJustifyH("LEFT")
+    subtitle:SetWordWrap(false)
+    subtitle:SetTextColor(unpack(PANEL_COLORS.muted))
+    subtitle:SetText(context)
+    return header, close
+end
+
+local function StylePanelNavigation(button, horizontal)
+    button.face = button:CreateTexture(nil, "BACKGROUND")
+    button.face:SetAllPoints(button)
+    button.face:SetColorTexture(unpack(PANEL_COLORS.control))
+    button.selection = button:CreateTexture(nil, "BACKGROUND")
+    button.selection:SetAllPoints(button)
+    button.selection:SetColorTexture(unpack(PANEL_COLORS.selected))
+    button.accent = button:CreateTexture(nil, "ARTWORK")
+    if horizontal then
+        button.accent:SetPoint("BOTTOMLEFT", 3, 0)
+        button.accent:SetPoint("BOTTOMRIGHT", -3, 0)
+        button.accent:SetHeight(2)
+    else
+        button.accent:SetPoint("TOPLEFT", 0, -4)
+        button.accent:SetPoint("BOTTOMLEFT", 0, 4)
+        button.accent:SetWidth(2)
+    end
+    button.accent:SetColorTexture(unpack(ORANGE))
+    local hover = button:CreateTexture(nil, "HIGHLIGHT")
+    hover:SetAllPoints(button)
+    hover:SetColorTexture(1, 0.78, 0.48, 0.08)
+end
+
+local function UpdatePanelNavigation(button, label, active)
+    button.face:SetShown(not active)
+    button.selection:SetShown(active)
+    button.accent:SetShown(active)
+    label:SetTextColor(unpack(active and PANEL_COLORS.text or PANEL_COLORS.muted))
 end
 
 local function StyleSettingsButton(button)
@@ -61,10 +161,10 @@ local function StyleSettingsButton(button)
     local function Refresh(self)
         local enabled = self:IsEnabled()
         if enabled and self.settingsPressed then self:SetBackdropColor(0.09, 0.065, 0.025, 1)
-        elseif enabled and self.settingsHovered then self:SetBackdropColor(0.14, 0.10, 0.04, 1)
-        else self:SetBackdropColor(0.035, 0.030, 0.022, 1) end
-        if enabled and self.settingsHovered then self:SetBackdropBorderColor(0.78, 0.53, 0.18, 1)
-        else self:SetBackdropBorderColor(0.52, 0.38, 0.17, 1) end
+        elseif enabled and self.settingsHovered then self:SetBackdropColor(unpack(PANEL_COLORS.selected))
+        else self:SetBackdropColor(unpack(PANEL_COLORS.control)) end
+        if enabled and self.settingsHovered then self:SetBackdropBorderColor(unpack(PANEL_COLORS.edge))
+        else self:SetBackdropBorderColor(unpack(PANEL_COLORS.controlBorder)) end
         self:SetAlpha(enabled and 1 or 0.45)
     end
     button:SetScript("OnEnter", function(self) self.settingsHovered = true; Refresh(self) end)
@@ -73,7 +173,7 @@ local function StyleSettingsButton(button)
     button:SetScript("OnMouseUp", function(self) self.settingsPressed = false; Refresh(self) end)
     button:SetScript("OnDisable", function(self) self.settingsPressed = false; Refresh(self) end)
     button:SetScript("OnEnable", Refresh)
-    button:GetFontString():SetTextColor(unpack(ORANGE))
+    button:GetFontString():SetTextColor(unpack(PANEL_COLORS.text))
     Refresh(button)
 end
 
@@ -131,7 +231,15 @@ local function StyleSettingsScroll(scrollFrame)
     bar:GetThumbTexture():SetVertexColor(0.72, 0.48, 0.17, 1)
 end
 
-iNIF.SettingsStyle = { Surface = StyleSettingsSurface, Button = StyleSettingsButton, Scroll = StyleSettingsScroll }
+iNIF.SettingsStyle = {
+    Surface = StyleSettingsSurface,
+    Button = StyleSettingsButton,
+    Scroll = StyleSettingsScroll,
+    Header = CreateWindowHeader,
+    AppHeader = CreateAppHeader,
+    Navigation = StylePanelNavigation,
+    SetSelected = UpdatePanelNavigation,
+}
 
 -- ╭────────────────────────────────────────────────────────────────────────────────╮
 -- │                            Helper Functions                                    │
@@ -141,23 +249,16 @@ iNIF.SettingsStyle = { Surface = StyleSettingsSurface, Button = StyleSettingsBut
 local function CreateSectionHeader(parent, text, yOffset)
     parent.settingsSection = text
     if parent.IndexSetting then parent:IndexSetting(text, yOffset) end
-    local header = CreateFrame("Frame", nil, parent, BACKDROP_TEMPLATE)
+    local header = CreateFrame("Frame", nil, parent)
     header:SetHeight(24)
     header:SetPoint("TOPLEFT", parent, "TOPLEFT", 10, yOffset)
     header:SetPoint("TOPRIGHT", parent, "TOPRIGHT", -10, yOffset)
-    header:SetBackdrop({ bgFile = PANEL_BACKDROP.bgFile })
-    header:SetBackdropColor(0.11, 0.08, 0.035, 0.6)
-
-    local accent = header:CreateTexture(nil, "ARTWORK")
-    accent:SetHeight(1)
-    accent:SetPoint("BOTTOMLEFT", header, "BOTTOMLEFT", 0, 0)
-    accent:SetPoint("BOTTOMRIGHT", header, "BOTTOMRIGHT", 0, 0)
-    accent:SetColorTexture(1, 0.59, 0.09, 0.4)
+    AddPanelRule(header, 0, 0)
 
     local label = header:CreateFontString(nil, "OVERLAY", "GameFontNormal")
     label:SetPoint("LEFT", header, "LEFT", 8, 0)
     label:SetText(text)
-    label:SetTextColor(ORANGE[1], 0.75, 0.20)
+    label:SetTextColor(unpack(PANEL_COLORS.category))
 
     return header, yOffset - 34
 end
@@ -263,13 +364,27 @@ local function CreateSettingsSearch(settingsFrame, closeButton, entries, selectR
     search:SetSize(290, 26)
     search:SetPoint("RIGHT", closeButton, "LEFT", -8, 0)
     StyleSettingsSurface(search)
+    search:SetBackdropBorderColor(unpack(PANEL_COLORS.controlBorder))
     search:SetFontObject(ChatFontNormal)
-    search:SetTextInsets(8, 8, 0, 0)
+    search:SetTextInsets(31, 28, 0, 0)
     search:SetAutoFocus(false)
     search:SetMaxLetters(80)
     local hint = search:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
-    hint:SetPoint("LEFT", search, "LEFT", 8, 0)
+    hint:SetPoint("LEFT", search, "LEFT", 31, 0)
     hint:SetText(L["SettingsSearch"])
+    local icon = search:CreateTexture(nil, "ARTWORK")
+    icon:SetSize(15, 15)
+    icon:SetPoint("LEFT", 9, 0)
+    icon:SetTexture("Interface\\Icons\\INV_Misc_Spyglass_03")
+    icon:SetDesaturated(true)
+    icon:SetVertexColor(0.78, 0.66, 0.43)
+    local clear = CreateFrame("Button", nil, search)
+    clear:SetSize(22, 20)
+    clear:SetPoint("RIGHT", -2, 0)
+    local clearText = clear:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+    clearText:SetPoint("CENTER")
+    clearText:SetText("×")
+    clear:Hide()
 
     local results = CreateFrame("Frame", nil, settingsFrame, BACKDROP_TEMPLATE)
     results:SetPoint("TOPLEFT", search, "BOTTOMLEFT", 0, -4)
@@ -278,8 +393,8 @@ local function CreateSettingsSearch(settingsFrame, closeButton, entries, selectR
     results:SetClampedToScreen(true)
     results:EnableMouse(true)
     results:EnableMouseWheel(true)
-    StyleSettingsSurface(results)
-    results:SetBackdropColor(0.054, 0.045, 0.034, 1)
+    StyleSettingsSurface(results, false, "raised")
+    results:SetBackdropBorderColor(unpack(PANEL_COLORS.edge))
     results:Hide()
 
     local empty = results:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
@@ -350,12 +465,16 @@ local function CreateSettingsSearch(settingsFrame, closeButton, entries, selectR
         search:SetText("")
         results:Hide()
     end
+    clear:SetScript("OnClick", CloseSearch)
+    search:SetScript("OnEditFocusGained", function(self) self:SetBackdropBorderColor(unpack(ORANGE)) end)
+    search:SetScript("OnEditFocusLost", function(self) self:SetBackdropBorderColor(unpack(PANEL_COLORS.controlBorder)) end)
     search:SetScript("OnEscapePressed", CloseSearch)
     search:SetScript("OnEnterPressed", function()
         if matches[first] then selectResult(matches[first]) end
     end)
     search:SetScript("OnTextChanged", function(self)
         local query = self:GetText():lower():match("^%s*(.-)%s*$")
+        clear:SetShown(self:GetText() ~= "")
         hint:SetShown(query == "")
         matches, first = {}, 1
         if query == "" then results:Hide(); return end
@@ -704,6 +823,128 @@ end
 -- ╭────────────────────────────────────────────────────────────────────────────────╮
 -- │                            Options Panel                                       │
 -- ╰────────────────────────────────────────────────────────────────────────────────╯
+local function CreateSettingsNavigation(sidebar, groups, pageTitles, onSelect)
+    StyleSettingsSurface(sidebar, false, "sidebar")
+    local scroll = CreateFrame("ScrollFrame", nil, sidebar, "UIPanelScrollFrameTemplate")
+    scroll:SetPoint("TOPLEFT", sidebar, "TOPLEFT", 3, -4)
+    scroll:SetPoint("BOTTOMRIGHT", sidebar, "BOTTOMRIGHT", -17, 4)
+    StyleSettingsScroll(scroll)
+    local content = CreateFrame("Frame", nil, scroll)
+    local width = sidebar:GetWidth() - 20
+    content:SetSize(width, 1)
+    scroll:SetScrollChild(content)
+
+    local function UpdateScroll(offset)
+        local maximum = math.max(0, content:GetHeight() - scroll:GetHeight())
+        scroll:SetVerticalScroll(math.max(0, math.min(offset, maximum)))
+        scroll:EnableMouseWheel(maximum > 0)
+        if scroll.ScrollBar then scroll.ScrollBar:SetShown(maximum > 0) end
+    end
+    scroll:SetScript("OnMouseWheel", function(self, delta)
+        UpdateScroll(self:GetVerticalScroll() - delta * 30)
+    end)
+    scroll:HookScript("OnSizeChanged", function(self) UpdateScroll(self:GetVerticalScroll()) end)
+
+    local buttons, pageGroups = {}, {}
+    local active
+    local function Layout(revealActive)
+        local y = -8
+        local activeTop, activeBottom
+        for _, group in ipairs(groups) do
+            local header = group.header
+            local selectedGroup = group == pageGroups[active]
+            local color = selectedGroup and ORANGE or PANEL_COLORS.category
+            header:SetPoint("TOPLEFT", content, "TOPLEFT", 3, y)
+            header.label:SetTextColor(unpack(color))
+            local x1, y1, x2, y2, x3, y3
+            if group.collapsed then
+                x1, y1, x2, y2, x3, y3 = -11, 3, -8, 0, -11, -3
+            else
+                x1, y1, x2, y2, x3, y3 = -13, 2, -10, -1, -7, 2
+            end
+            header.chevronStart:SetColorTexture(unpack(color))
+            header.chevronStart:SetStartPoint("RIGHT", header, x1, y1)
+            header.chevronStart:SetEndPoint("RIGHT", header, x2, y2)
+            header.chevronEnd:SetColorTexture(unpack(color))
+            header.chevronEnd:SetStartPoint("RIGHT", header, x2, y2)
+            header.chevronEnd:SetEndPoint("RIGHT", header, x3, y3)
+            y = y - header:GetHeight() - 3
+
+            for _, index in ipairs(group.pages) do
+                local button = buttons[index]
+                local selected = index == active
+                UpdatePanelNavigation(button, button.text, selected)
+                button:SetShown(not group.collapsed)
+                if not group.collapsed then
+                    button:SetPoint("TOPLEFT", content, "TOPLEFT", 3, y)
+                    if selected and revealActive then
+                        activeTop, activeBottom = -y, -y + button:GetHeight()
+                    end
+                    y = y - button:GetHeight() - 1
+                end
+            end
+            y = y - 4
+        end
+        content:SetHeight(-y)
+        scroll:UpdateScrollChildRect()
+        local offset = scroll:GetVerticalScroll()
+        if activeTop and activeTop < offset then
+            offset = activeTop
+        elseif activeBottom and activeBottom > offset + scroll:GetHeight() then
+            offset = activeBottom - scroll:GetHeight()
+        end
+        UpdateScroll(offset)
+    end
+
+    for _, group in ipairs(groups) do
+        local header = CreateFrame("Button", nil, content)
+        header:SetSize(width - 6, 22)
+        group.header = header
+
+        header.label = header:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+        header.label:SetPoint("LEFT", header, "LEFT", 8, 1)
+        header.label:SetPoint("RIGHT", header, "RIGHT", -22, 1)
+        header.label:SetJustifyH("LEFT")
+        header.label:SetWordWrap(false)
+        header.label:SetText(group.title)
+
+        AddPanelRule(header, 7, 0)
+        header.chevronStart = header:CreateLine(nil, "ARTWORK")
+        header.chevronEnd = header:CreateLine(nil, "ARTWORK")
+        header.chevronStart:SetThickness(1.5)
+        header.chevronEnd:SetThickness(1.5)
+        local hover = header:CreateTexture(nil, "HIGHLIGHT")
+        hover:SetAllPoints(header)
+        hover:SetColorTexture(0.66, 0.48, 0.27, 0.13)
+        header:SetScript("OnClick", function()
+            group.collapsed = not group.collapsed
+            Layout()
+        end)
+
+        for _, index in ipairs(group.pages) do
+            local button = CreateFrame("Button", nil, content)
+            button:SetSize(width - 6, 24)
+            StylePanelNavigation(button)
+            button.text = button:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+            button.text:SetPoint("LEFT", button, "LEFT", 11, 0)
+            button.text:SetPoint("RIGHT", button, "RIGHT", -8, 0)
+            button.text:SetJustifyH("LEFT")
+            button.text:SetWordWrap(false)
+            button.text:SetText(pageTitles(index))
+            button:SetScript("OnClick", function() onSelect(index) end)
+            buttons[index], pageGroups[index] = button, group
+        end
+    end
+
+    local function SelectPage(index)
+        active = index
+        local group = pageGroups[index]
+        if group then group.collapsed = false end
+        Layout(true)
+    end
+    return SelectPage, buttons
+end
+
 function iNIF.CreateOptionsPanel()
     if iNIF.SettingsFrame then return end
     -- Keep the window named so Escape closes it through UISpecialFrames.
@@ -720,75 +961,39 @@ function iNIF.CreateOptionsPanel()
     -- ESC closes the frame
     table.insert(UISpecialFrames, "iNIFSettingsFrame")
 
-    -- Shadow
-    local shadow = CreateFrame("Frame", nil, settingsFrame, BACKDROP_TEMPLATE)
-    shadow:SetPoint("TOPLEFT", settingsFrame, -1, 1)
-    shadow:SetPoint("BOTTOMRIGHT", settingsFrame, 1, -1)
-    shadow:SetBackdrop({
-        edgeFile = "Interface\\DialogFrame\\UI-DialogBox-Border",
-        edgeSize = 5,
-    })
-    shadow:SetBackdropBorderColor(0, 0, 0, 0.8)
-
     -- Drag
     settingsFrame:RegisterForDrag("LeftButton", "RightButton")
     settingsFrame:SetScript("OnDragStart", function(self) self:StartMoving() end)
     settingsFrame:SetScript("OnDragStop", function(self) self:StopMovingOrSizing(); self:SetUserPlaced(true) end)
 
-    -- Title bar
-    local titleBar = CreateFrame("Frame", nil, settingsFrame, BACKDROP_TEMPLATE)
-    titleBar:SetHeight(40)
-    titleBar:SetPoint("TOPLEFT", settingsFrame, "TOPLEFT", 1, -1)
-    titleBar:SetPoint("TOPRIGHT", settingsFrame, "TOPRIGHT", -1, -1)
-    StyleSettingsSurface(titleBar, true)
-
-    local titleText = titleBar:CreateFontString(nil, "OVERLAY", "GameFontHighlightLarge")
-    titleText:SetPoint("LEFT", titleBar, "LEFT", 15, 0)
-    titleText:SetText(Colors.iNIF .. Title .. Colors.Reset .. "  |cFFAAA08C" .. (L["SettingsLabel"] or "Settings") .. "|r")
-
-    local titleAccent = titleBar:CreateTexture(nil, "ARTWORK")
-    titleAccent:SetHeight(1)
-    titleAccent:SetPoint("BOTTOMLEFT", titleBar, "BOTTOMLEFT", 8, 2)
-    titleAccent:SetPoint("BOTTOMRIGHT", titleBar, "BOTTOMRIGHT", -8, 2)
-    titleAccent:SetColorTexture(ORANGE[1], ORANGE[2], ORANGE[3], 0.25)
-
-    local closeButton = CreateFrame("Button", nil, settingsFrame, BACKDROP_TEMPLATE)
-    closeButton:SetSize(26, 26)
-    closeButton:SetPoint("TOPRIGHT", settingsFrame, "TOPRIGHT", -8, -8)
-    StyleSettingsButton(closeButton)
-    closeButton:SetText("X")
-    closeButton:SetScript("OnClick", function() settingsFrame:Hide() end)
+    local _, closeButton = CreateAppHeader(settingsFrame, (L["SettingsLabel"] or "Settings") .. " · v" .. Version)
 
     local sidebarWidth = 160
     local sidebar = CreateFrame("Frame", nil, settingsFrame, BACKDROP_TEMPLATE)
     sidebar:SetWidth(sidebarWidth)
-    sidebar:SetPoint("TOPLEFT", settingsFrame, "TOPLEFT", 10, -50)
-    sidebar:SetPoint("BOTTOMLEFT", settingsFrame, "BOTTOMLEFT", 10, 30)
-    StyleSettingsSurface(sidebar)
-
-    local footer = settingsFrame:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
-    footer:SetPoint("BOTTOMLEFT", settingsFrame, "BOTTOMLEFT", 14, 11)
-    footer:SetText(L["SettingsSavedAutomatically"] or "Changes are saved automatically.")
-    local versionText = settingsFrame:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
-    versionText:SetPoint("BOTTOMRIGHT", settingsFrame, "BOTTOMRIGHT", -14, 11)
-    versionText:SetText("v" .. Version)
+    sidebar:SetPoint("TOPLEFT", settingsFrame, "TOPLEFT", 10, -68)
+    sidebar:SetPoint("BOTTOMLEFT", settingsFrame, "BOTTOMLEFT", 10, 14)
 
     -- Content area
     local contentArea = CreateFrame("Frame", nil, settingsFrame, BACKDROP_TEMPLATE)
     contentArea:SetPoint("TOPLEFT", sidebar, "TOPRIGHT", 10, 0)
-    contentArea:SetPoint("BOTTOMRIGHT", settingsFrame, "BOTTOMRIGHT", -10, 30)
-    StyleSettingsSurface(contentArea)
+    contentArea:SetPoint("BOTTOMRIGHT", settingsFrame, "BOTTOMRIGHT", -10, 14)
+    StyleSettingsSurface(contentArea, false, "content")
 
     local pageHeader = CreateFrame("Frame", nil, contentArea)
     pageHeader:SetPoint("TOPLEFT", contentArea, "TOPLEFT", 1, -1)
     pageHeader:SetPoint("TOPRIGHT", contentArea, "TOPRIGHT", -1, -1)
-    pageHeader:SetHeight(58)
-    pageHeader.title = pageHeader:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
-    pageHeader.title:SetPoint("TOPLEFT", pageHeader, "TOPLEFT", 20, -12)
-    pageHeader.subtitle = pageHeader:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
-    pageHeader.subtitle:SetPoint("TOPLEFT", pageHeader, "TOPLEFT", 20, -34)
-    pageHeader.subtitle:SetPoint("TOPRIGHT", pageHeader, "TOPRIGHT", -20, -34)
+    pageHeader:SetHeight(46)
+    pageHeader.title = pageHeader:CreateFontString(nil, "OVERLAY", "GameFontHighlightLarge")
+    pageHeader.title:SetPoint("TOPLEFT", pageHeader, "TOPLEFT", 15, -7)
+    pageHeader.title:SetTextColor(unpack(PANEL_COLORS.text))
+    pageHeader.subtitle = pageHeader:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    pageHeader.subtitle:SetPoint("TOPLEFT", pageHeader, "TOPLEFT", 15, -29)
+    pageHeader.subtitle:SetPoint("TOPRIGHT", pageHeader, "TOPRIGHT", -15, -29)
     pageHeader.subtitle:SetJustifyH("LEFT")
+    pageHeader.subtitle:SetWordWrap(true)
+    pageHeader.subtitle:SetTextColor(unpack(PANEL_COLORS.muted))
+    AddPanelRule(pageHeader, 15, 1)
     local pageInfo = {
         { title = L["Tab1General"], summary = L["SettingsGeneralSummary"] },
         { title = L["Tab2QuickLoot"], summary = L["SettingsQuickLootSummary"] },
@@ -804,14 +1009,14 @@ function iNIF.CreateOptionsPanel()
         { title = L["SettingsSidebarSetup"], pages = { 1, 2, 3 } },
         { title = L["SettingsSidebarInterface"], pages = { 8, 9 } },
         { title = L["SettingsSidebarAddon"], pages = { 4 } },
-        { title = SettingsText(L["SidebarHeaderOtherAddons"]), pages = { 5, 6, 7 } },
+        { title = SettingsText(L["SidebarHeaderOtherAddons"]), pages = { 5, 6, 7 }, collapsed = true },
     }
     local searchEntries = {}
     local contentWidth = 592
     local function CreateTabContent(index)
         local page = pageInfo[index]
         local container = CreateFrame("Frame", nil, contentArea)
-        container:SetPoint("TOPLEFT", contentArea, "TOPLEFT", 5, -62)
+        container:SetPoint("TOPLEFT", pageHeader, "BOTTOMLEFT", 4, -4)
         container:SetPoint("BOTTOMRIGHT", contentArea, "BOTTOMRIGHT", -5, 5)
         container:Hide()
         page.container = container
@@ -854,96 +1059,28 @@ function iNIF.CreateOptionsPanel()
     local alertsContent = CreateTabContent(8)
     local chatContent = CreateTabContent(9)
 
-    local sidebarButtons = {}
     local activeIndex = 1
     local closeSearch
-    local function LayoutSidebar()
-        local y = -8
-        for _, group in ipairs(groups) do
-            local header = group.header
-            header:SetPoint("TOPLEFT", sidebar, "TOPLEFT", 6, y)
-            header.toggle:SetText(group.collapsed and "+" or "-")
-            header.bg:SetShown(group.collapsed == true and pageInfo[activeIndex].group == group)
-            y = y - 20
-            for _, index in ipairs(group.pages) do
-                local button = sidebarButtons[index]
-                button:SetShown(not group.collapsed)
-                if not group.collapsed then
-                    button:SetPoint("TOPLEFT", sidebar, "TOPLEFT", 6, y)
-                    y = y - 25
-                end
-            end
-            y = y - 4
-        end
-    end
-
+    local selectNavigationPage, sidebarButtons
     local function ShowTab(index)
         local page = pageInfo[index]
         if not page then return end
         activeIndex = index
-        page.group.collapsed = false
-        LayoutSidebar()
+        selectNavigationPage(index)
         if closeSearch then closeSearch() end
         pageHeader.title:SetText(sidebarButtons[index].text:GetText())
         pageHeader.subtitle:SetText(page.summary)
+        pageHeader:SetHeight(math.max(46, 34 + pageHeader.subtitle:GetStringHeight()))
         for i, entry in ipairs(pageInfo) do
-            local selected = i == index
-            entry.container:SetShown(selected)
-            local button = sidebarButtons[i]
-            button.bg:SetShown(selected)
-            button.accent:SetShown(selected)
-            button.text:SetFontObject(selected and GameFontHighlight or GameFontNormal)
-            if selected then button.text:SetTextColor(1, 0.78, 0.24)
-            else button.text:SetTextColor(0.82, 0.76, 0.66) end
+            entry.container:SetShown(i == index)
         end
     end
     -- The QuickLoot slash command opens the second page.
     iNIF.ShowTab = ShowTab
 
-    for _, group in ipairs(groups) do
-        local header = CreateFrame("Button", nil, sidebar)
-        header:SetSize(sidebarWidth - 12, 18)
-        group.header = header
-        local title = header:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
-        title:SetPoint("LEFT", header, "LEFT", 6, 0)
-        title:SetText(group.title)
-        title:SetTextColor(unpack(ORANGE))
-        header.toggle = header:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
-        header.toggle:SetPoint("RIGHT", header, "RIGHT", -8, 0)
-        header.bg = header:CreateTexture(nil, "BACKGROUND")
-        header.bg:SetAllPoints(header)
-        header.bg:SetColorTexture(0.85, 0.52, 0.12, 0.14)
-        local hover = header:CreateTexture(nil, "HIGHLIGHT")
-        hover:SetAllPoints(header)
-        hover:SetColorTexture(1, 1, 1, 0.08)
-        header:SetScript("OnClick", function()
-            group.collapsed = not group.collapsed
-            LayoutSidebar()
-        end)
-
-        for _, index in ipairs(group.pages) do
-            local page = pageInfo[index]
-            page.group = group
-            local button = CreateFrame("Button", nil, sidebar)
-            button:SetSize(sidebarWidth - 12, 24)
-            button.bg = button:CreateTexture(nil, "BACKGROUND")
-            button.bg:SetAllPoints(button)
-            button.bg:SetColorTexture(0.85, 0.52, 0.12, 0.14)
-            button.accent = button:CreateTexture(nil, "ARTWORK")
-            button.accent:SetWidth(2)
-            button.accent:SetPoint("TOPLEFT", button, "TOPLEFT", 1, -3)
-            button.accent:SetPoint("BOTTOMLEFT", button, "BOTTOMLEFT", 1, 3)
-            button.accent:SetColorTexture(ORANGE[1], ORANGE[2], ORANGE[3], 0.95)
-            button.text = button:CreateFontString(nil, "OVERLAY", "GameFontNormal")
-            button.text:SetPoint("LEFT", button, "LEFT", 14, 0)
-            button.text:SetText(page.title)
-            local highlight = button:CreateTexture(nil, "HIGHLIGHT")
-            highlight:SetAllPoints(button)
-            highlight:SetColorTexture(1, 1, 1, 0.08)
-            button:SetScript("OnClick", function() ShowTab(index) end)
-            sidebarButtons[index] = button
-        end
-    end
+    selectNavigationPage, sidebarButtons = CreateSettingsNavigation(sidebar, groups, function(index)
+        return pageInfo[index].title
+    end, ShowTab)
 
     local searchMarker
     closeSearch = CreateSettingsSearch(settingsFrame, closeButton, searchEntries, function(entry)
@@ -1205,11 +1342,12 @@ function iNIF.CreateOptionsPanel()
     -- ╭────────────────────────────────────────────────────────────────────────────╮
     -- │                          About Tab Content                                 │
     -- ╰────────────────────────────────────────────────────────────────────────────╯
-    y = -15
+    _, y = CreateSectionHeader(aboutContent, L["SettingsSectionAbout"], -10)
+    y = y - 20
 
     -- Icon
     local iconTexture = aboutContent:CreateTexture(nil, "ARTWORK")
-    iconTexture:SetTexture("Interface\\AddOns\\iNeedIfYouNeed\\Images\\Logo_iNIF")
+    iconTexture:SetTexture(ICON_PATH)
     iconTexture:SetSize(64, 64)
     iconTexture:SetPoint("TOP", aboutContent, "TOP", 0, y)
     y = y - 70
@@ -1227,7 +1365,7 @@ function iNIF.CreateOptionsPanel()
     local aboutGameVer = aboutContent:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
     aboutGameVer:SetPoint("TOP", aboutContent, "TOP", 0, y)
     aboutGameVer:SetText(iNIF.GameVersionName or L["AboutGameVersion"])
-    y = y - 30
+    y = y - 20
 
     _, y = CreateInfoText(aboutContent,
         L["AboutDescription1"] .. "\n\n" .. L["AboutDescription2"],
@@ -1242,22 +1380,12 @@ function iNIF.CreateOptionsPanel()
     aboutContent:IndexSetting(L["WhatsNewOpen"], y - 4)
     y = y - 32
 
-    _, y = CreateSectionHeader(aboutContent, L["SettingsSectionCommands"], y - 10)
-    for _, key in ipairs({ "SlashHelpConfig", "SlashHelpQuickLoot", "SlashHelpEnchanter",
-        "SlashHelpSplit", "SlashHelpLuck", "SlashHelpNinja", "SlashHelpWhatsNew" }) do
-        local _, nextY = CreateInfoText(aboutContent, L[key], y, "GameFontHighlightSmall")
-        y = nextY
-    end
-
     -- Discord Section
     y = y - 10
     _, y = CreateSectionHeader(aboutContent, L["SettingsSectionDiscord"], y)
     y = y - 2
 
-    local discordDesc = aboutContent:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
-    discordDesc:SetPoint("TOPLEFT", aboutContent, "TOPLEFT", 25, y)
-    discordDesc:SetText(L["AboutDiscordDesc"])
-    y = y - 16
+    _, y = CreateInfoText(aboutContent, L["AboutDiscordDesc"], y, "GameFontDisableSmall")
 
     local discordBox = CreateFrame("EditBox", nil, aboutContent, BACKDROP_TEMPLATE)
     discordBox:SetSize(280, 22)
@@ -1277,6 +1405,13 @@ function iNIF.CreateOptionsPanel()
     discordBox:SetScript("OnEscapePressed", function(self) self:ClearFocus() end)
     y = y - 30
 
+    _, y = CreateSectionHeader(aboutContent, L["SettingsSectionCommands"], y)
+    for _, key in ipairs({ "SlashHelpConfig", "SlashHelpQuickLoot", "SlashHelpEnchanter",
+        "SlashHelpSplit", "SlashHelpLuck", "SlashHelpNinja", "SlashHelpWhatsNew" }) do
+        local _, nextY = CreateInfoText(aboutContent, SettingsText(L[key]), y, "GameFontHighlightSmall")
+        y = nextY
+    end
+
     -- Developer Section
     y = y - 8
     _, y = CreateSectionHeader(aboutContent, L["SettingsSectionDeveloper"], y)
@@ -1289,7 +1424,29 @@ function iNIF.CreateOptionsPanel()
         iNIF.SetDebugMode(self:GetChecked(), true)
     end)
 
-    aboutContent:SetHeight(-y + 20)
+    local buildInfo = CreateFrame("Frame", nil, aboutContent)
+    buildInfo:SetPoint("TOPLEFT", aboutContent, "TOPLEFT", 25, y - 4)
+    buildInfo:SetPoint("TOPRIGHT", aboutContent, "TOPRIGHT", -25, y - 4)
+    local buildRows = {
+        { L["AboutGameVersionLabel"], iNIF.GameVersion },
+        { L["AboutTocVersionLabel"], iNIF.GameTocVersion },
+        { L["AboutBuildVersionLabel"], iNIF.GameBuild },
+        { L["AboutBuildDateLabel"], iNIF.GameBuildDate },
+    }
+    local buildHeight = #buildRows * 16
+    buildInfo:SetHeight(buildHeight)
+    for index, row in ipairs(buildRows) do
+        local text = buildInfo:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+        text:SetPoint("TOPLEFT", 0, -(index - 1) * 16)
+        text:SetText(Colors.iNIF .. row[1] .. Colors.Reset .. tostring(row[2] or "N/A"))
+    end
+    local aboutHeight = -y + 20
+    function settingsFrame:RefreshAboutBuildInfo()
+        local enabled = iNIFDB.debug == true
+        buildInfo:SetShown(enabled)
+        aboutContent:SetHeight(aboutHeight + (enabled and buildHeight + 4 or 0))
+    end
+    settingsFrame:RefreshAboutBuildInfo()
 
     -- ╭────────────────────────────────────────────────────────────────────────────╮
     -- │                           iWR Settings Tab                                 │
@@ -1485,6 +1642,7 @@ function iNIF.CreateOptionsPanel()
     -- Refresh checkboxes and toggle addon frames when shown
     settingsFrame:HookScript("OnShow", function()
         iNIF.CloseOtherAddonMenus()
+        settingsFrame:RefreshAboutBuildInfo()
 
         -- Refresh checkboxes
         for key, cb in pairs(checkboxRefs) do
@@ -1529,7 +1687,7 @@ function iNIF.CreateOptionsPanel()
 end
 
 -- Update the version and highlights together when preparing a new announcement.
-local WHATS_NEW_VERSION = "0.6.1"
+local WHATS_NEW_VERSION = "0.7.1"
 
 local function WhatsNewCombatLocked()
     return iNIF.InCombat or (InCombatLockdown and InCombatLockdown())
@@ -1551,16 +1709,17 @@ local function CreateWhatsNewPanel()
     StyleSettingsSurface(frame)
     table.insert(UISpecialFrames, frame:GetName())
 
-    local icon = frame:CreateTexture(nil, "ARTWORK")
+    local header = CreateWindowHeader(frame, 58)
+    local icon = header:CreateTexture(nil, "ARTWORK")
     icon:SetSize(34, 34)
     icon:SetPoint("TOPLEFT", frame, "TOPLEFT", 16, -13)
-    icon:SetTexture("Interface\\AddOns\\iNeedIfYouNeed\\Images\\Logo_iNIF")
+    icon:SetTexture(ICON_PATH)
 
-    local title = frame:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
+    local title = header:CreateFontString(nil, "OVERLAY", "GameFontHighlightLarge")
     title:SetPoint("TOPLEFT", icon, "TOPRIGHT", 10, -2)
     title:SetText(string.format(L["WhatsNewTitle"], WHATS_NEW_VERSION))
 
-    local intro = frame:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
+    local intro = header:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
     intro:SetPoint("TOPLEFT", title, "BOTTOMLEFT", 0, -5)
     intro:SetText(L["WhatsNewIntro"])
 
@@ -1571,7 +1730,7 @@ local function CreateWhatsNewPanel()
     rule:SetColorTexture(1, 0.59, 0.09, 0.5)
 
     local y = -74
-    for _, key in ipairs({ "WhatsNewTracker", "WhatsNewRolls", "WhatsNewShare", "WhatsNewSettings" }) do
+    for _, key in ipairs({ "WhatsNewLayout", "WhatsNewLootWon", "WhatsNewDebug" }) do
         local heading = frame:CreateFontString(nil, "OVERLAY", "GameFontNormal")
         heading:SetPoint("TOPLEFT", frame, "TOPLEFT", 25, y)
         heading:SetText(L[key .. "Title"])

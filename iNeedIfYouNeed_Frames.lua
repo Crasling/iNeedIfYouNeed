@@ -600,30 +600,6 @@ iNIF.eventFrame:SetScript("OnEvent", OnEvent)
 -- ╰────────────────────────────────────────────────────────────────────────────────╯
 
 -- Create the main menu panel
-local function StyleMenuButton(button)
-    if not button:GetFontString() then
-        local text = button:CreateFontString(nil, "OVERLAY", "GameFontNormal")
-        text:SetPoint("CENTER")
-        button:SetFontString(text)
-    end
-    button:SetBackdrop({
-        bgFile = "Interface\\BUTTONS\\WHITE8X8",
-        edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border",
-        edgeSize = 10,
-        insets = { left = 3, right = 3, top = 3, bottom = 3 },
-    })
-    button:SetBackdropColor(0.035, 0.030, 0.022, 0.99)
-    button:SetBackdropBorderColor(0.62, 0.39, 0.10, 1)
-    button:SetScript("OnEnter", function(self)
-        self:SetBackdropColor(1, 0.59, 0.09, 0.15)
-        self:SetBackdropBorderColor(1, 0.59, 0.09, 1)
-    end)
-    button:SetScript("OnLeave", function(self)
-        self:SetBackdropColor(0.035, 0.030, 0.022, 0.99)
-        self:SetBackdropBorderColor(0.62, 0.39, 0.10, 1)
-    end)
-end
-
 local iNIFMenuPanel = iNIF.CreateiNIFStyleFrame(UIParent, 280, 310, {"CENTER", UIParent, "CENTER"})
 _G.iNIFMenuPanel = iNIFMenuPanel
 iNIFMenuPanel:Hide()
@@ -632,54 +608,18 @@ iNIFMenuPanel:SetMovable(true)
 iNIFMenuPanel:SetFrameStrata("HIGH")
 iNIFMenuPanel:SetClampedToScreen(true)
 
--- Shadow effect
-local shadow = CreateFrame("Frame", nil, iNIFMenuPanel, "BackdropTemplate")
-shadow:SetPoint("TOPLEFT", iNIFMenuPanel, -1, 1)
-shadow:SetPoint("BOTTOMRIGHT", iNIFMenuPanel, 1, -1)
-shadow:SetBackdrop({
-    edgeFile = "Interface\\DialogFrame\\UI-DialogBox-Border",
-    edgeSize = 5,
-})
-shadow:SetBackdropBorderColor(0, 0, 0, 0.8)
-
 -- Drag functionality
 iNIFMenuPanel:RegisterForDrag("LeftButton", "RightButton")
 iNIFMenuPanel:SetScript("OnDragStart", function(self) self:StartMoving() end)
 iNIFMenuPanel:SetScript("OnDragStop", function(self) self:StopMovingOrSizing(); self:SetUserPlaced(true) end)
 
 -- Title bar
-local titleBar = CreateFrame("Frame", nil, iNIFMenuPanel, "BackdropTemplate")
-titleBar:SetSize(iNIFMenuPanel:GetWidth(), 31)
-titleBar:SetPoint("TOP", iNIFMenuPanel, "TOP", 0, 0)
-titleBar:SetBackdrop({
-    bgFile = "Interface\\BUTTONS\\WHITE8X8",
-    edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border",
-    edgeSize = 10,
-    insets = {left = 3, right = 3, top = 3, bottom = 3},
-})
-titleBar:SetBackdropColor(0.055, 0.043, 0.025, 1)
-titleBar:SetBackdropBorderColor(0.58, 0.35, 0.08, 0.95)
+local titleBar = iNIF.SettingsStyle.Header(iNIFMenuPanel, 36)
 
 -- Title text
 local titleText = titleBar:CreateFontString(nil, "OVERLAY", "GameFontHighlightLarge")
-titleText:SetPoint("CENTER", titleBar, "CENTER", 0, 0)
+titleText:SetPoint("LEFT", 14, 0)
 titleText:SetText(L["MenuTitle"] .. Colors.Green .. " v" .. Version)
-
-local titleAccent = titleBar:CreateTexture(nil, "ARTWORK")
-titleAccent:SetHeight(1)
-titleAccent:SetPoint("BOTTOMLEFT", titleBar, "BOTTOMLEFT", 8, 2)
-titleAccent:SetPoint("BOTTOMRIGHT", titleBar, "BOTTOMRIGHT", -8, 2)
-titleAccent:SetColorTexture(1, 0.59, 0.09, 0.70)
-
--- Close button
-local closeButton = CreateFrame("Button", nil, iNIFMenuPanel, "BackdropTemplate")
-closeButton:SetSize(24, 22)
-closeButton:SetPoint("TOPRIGHT", iNIFMenuPanel, "TOPRIGHT", -7, -5)
-StyleMenuButton(closeButton)
-closeButton:SetText("X")
-closeButton:SetScript("OnClick", function()
-    iNIFMenuPanel:Hide()
-end)
 
 -- Menu content
 local yOffset = -45
@@ -778,7 +718,7 @@ yOffset = yOffset - 40
 local settingsButton = CreateFrame("Button", nil, iNIFMenuPanel, "BackdropTemplate")
 settingsButton:SetSize(120, 26)
 settingsButton:SetPoint("TOPLEFT", 20, yOffset)
-StyleMenuButton(settingsButton)
+iNIF.SettingsStyle.Button(settingsButton)
 settingsButton:SetText(L["MenuFullSettings"])
 settingsButton:SetScript("OnClick", function()
     if iNIF.InCombat then print(L["InCombat"]) return end
@@ -907,14 +847,7 @@ function iNIF.CreateSplitWindow()
     local frame = CreateFrame("Frame", "iNIFSplitWindow", UIParent, "BackdropTemplate")
     frame:SetSize(320, 250)
     frame:SetPoint("CENTER", UIParent, "CENTER", 200, 0)
-    frame:SetBackdrop({
-        bgFile = "Interface\\DialogFrame\\UI-DialogBox-Background",
-        edgeFile = "Interface\\DialogFrame\\UI-DialogBox-Border",
-        tile = true, tileSize = 32, edgeSize = 32,
-        insets = {left = 11, right = 12, top = 12, bottom = 11},
-    })
-    frame:SetBackdropColor(0, 0, 0, 0.95)
-    frame:SetBackdropBorderColor(1, 0.59, 0.09, 1)
+    iNIF.SettingsStyle.Surface(frame)
     frame:SetFrameStrata("HIGH")
     frame:SetMovable(true)
     frame:EnableMouse(true)
@@ -925,15 +858,10 @@ function iNIF.CreateSplitWindow()
     frame:Hide()
 
     -- Title
-    local title = frame:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
-    title:SetPoint("TOP", frame, "TOP", 0, -14)
+    local header = iNIF.SettingsStyle.Header(frame, 34)
+    local title = header:CreateFontString(nil, "OVERLAY", "GameFontHighlightLarge")
+    title:SetPoint("LEFT", 14, 0)
     title:SetText(Colors.iNIF .. (L["EnchanterSplitTitle"] or "Material Split"))
-
-    -- Close button
-    local closeBtn = CreateFrame("Button", nil, frame, "UIPanelCloseButton")
-    closeBtn:SetPoint("TOPRIGHT", frame, "TOPRIGHT", -5, -5)
-    closeBtn:SetSize(24, 24)
-    closeBtn:SetScript("OnClick", function() frame:Hide() end)
 
     -- Content area
     local content = CreateFrame("Frame", nil, frame)

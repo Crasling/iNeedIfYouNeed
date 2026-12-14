@@ -150,6 +150,10 @@ L["AboutDiscordDesc"] = Colors.Gray .. "Copy this link to join our Discord for s
 -- ╰────────────────────────────────────────────────────────────────────────────────╯
 L["SettingsDebugMode"] = "Enable Debug Mode"
 L["SettingsDebugModeDesc"] = Colors.Gray .. "Enables verbose debug messages in chat. Not recommended for normal use." .. Colors.Reset
+L["AboutGameVersionLabel"] = "Game Version: "
+L["AboutTocVersionLabel"] = "TOC Version: "
+L["AboutBuildVersionLabel"] = "Build Version: "
+L["AboutBuildDateLabel"] = "Build Date: "
 L["DebugModeActivated"] = Colors.Red .. "Debug Mode is activated. " .. Colors.Reset
 L["DebugModeWarning"] = "This is not recommended for common use and will cause message spam."
 L["DebugModeActivatedFull"] = Colors.iNIF .. "[iNIF]: " .. Colors.White .. "INFO: " .. Colors.Reset .. Colors.iNIF .. "Debug Mode is activated. " .. Colors.Red .. "This is not recommended for common use and will cause message spam." .. Colors.Reset
@@ -442,18 +446,17 @@ L["RollTrackerNoHighlights"] = "Highlights will appear after the next recorded d
 L["RollTrackerHighlightCoverage"] = "Highlights cover %d of %d recorded dice rolls."
 L["RollTrackerLootWon"] = "Loot Won"
 L["RollTrackerWinner"] = "Winner"
+L["RollTrackerRollType"] = "Roll Type"
 L["RollTrackerNoWinners"] = "No winners recorded yet."
 L["WhatsNewOpen"] = "What's New"
 L["WhatsNewTitle"] = "What's New in iNeedIfYouNeed v%s"
-L["WhatsNewIntro"] = "Dungeon Roll Tracker and loot sharing"
-L["WhatsNewTrackerTitle"] = "Dungeon Roll Tracker"
-L["WhatsNewTracker"] = "Review player stats, dice rolls, and winners from your last 10 dungeon runs. Left-click the minimap icon or type /inif tracker to open it."
-L["WhatsNewRollsTitle"] = "Live Loot Rolls"
-L["WhatsNewRolls"] = "Hover Need, Greed, or Pass to see who chose it, with class colors and assigned group roles. Passes now count toward monitored rolls."
-L["WhatsNewShareTitle"] = "Link Loot to Chat"
-L["WhatsNewShare"] = "Choose a chat channel to share loot winners, player stats, or roll highlights. Player reports use one line per player."
-L["WhatsNewSettingsTitle"] = "Searchable Settings"
-L["WhatsNewSettings"] = "Find options with search. Alerts and Chat Output each have their own page."
+L["WhatsNewIntro"] = "Settings & Loot Windows"
+L["WhatsNewLayoutTitle"] = "Cleaner Windows"
+L["WhatsNewLayout"] = "Settings, the Roll Tracker, chat reports, Active Rolls, and Material Split now share a cleaner layout and consistent controls."
+L["WhatsNewLootWonTitle"] = "Need or Greed in Loot Won"
+L["WhatsNewLootWon"] = "In the Roll Tracker's Loot Won tab, see whether a winner rolled Need or Greed when iNIF recorded their choice."
+L["WhatsNewDebugTitle"] = "Game Details in About"
+L["WhatsNewDebug"] = "Turn on Debug Mode to see your WoW version and build details in About."
 L["WhatsNewDismiss"] = "Got It"
 
 -- ╭────────────────────────────────────────────────────────────────────────────────╮

@@ -151,6 +151,10 @@ L["AboutDiscordDesc"] = Colors.Gray .. "Скопируйте эту ссылку
 -- ╰────────────────────────────────────────────────────────────────────────────────╯
 L["SettingsDebugMode"] = "Включить режим отладки" -- AI translated
 L["SettingsDebugModeDesc"] = Colors.Gray .. "Включает подробные отладочные сообщения в чате. Не рекомендуется для обычного использования." .. Colors.Reset -- AI translated
+L["AboutGameVersionLabel"] = "Версия игры: " -- AI translated
+L["AboutTocVersionLabel"] = "Версия TOC: " -- AI translated
+L["AboutBuildVersionLabel"] = "Номер сборки: " -- AI translated
+L["AboutBuildDateLabel"] = "Дата сборки: " -- AI translated
 L["DebugModeActivated"] = Colors.Red .. "Режим отладки активирован. " .. Colors.Reset -- AI translated
 L["DebugModeWarning"] = "Не рекомендуется для обычного использования — будет спам сообщениями." -- AI translated
 L["DebugModeActivatedFull"] = Colors.iNIF .. "[iNIF]: " .. Colors.White .. "ИНФО: " .. Colors.Reset .. Colors.iNIF .. "Режим отладки активирован. " .. Colors.Red .. "Не рекомендуется для обычного использования — будет спам сообщениями." .. Colors.Reset -- AI translated
@@ -421,18 +425,17 @@ L["RollTrackerNoHighlights"] = "Рекорды появятся после сл�
 L["RollTrackerHighlightCoverage"] = "Учтено бросков: %d из %d." -- AI translated
 L["RollTrackerLootWon"] = "Выигранная добыча" -- AI translated
 L["RollTrackerWinner"] = "Победитель" -- AI translated
+L["RollTrackerRollType"] = "Тип броска" -- AI translated
 L["RollTrackerNoWinners"] = "Победители ещё не записаны." -- AI translated
 L["WhatsNewOpen"] = "Что нового" -- AI translated
 L["WhatsNewTitle"] = "Что нового в iNeedIfYouNeed v%s" -- AI translated
-L["WhatsNewIntro"] = "Трекер бросков в подземельях и ссылки на добычу" -- AI translated
-L["WhatsNewTrackerTitle"] = "Трекер бросков" -- AI translated
-L["WhatsNewTracker"] = "Смотрите статистику игроков, результаты бросков и победителей за последние 10 прохождений подземелий. Нажмите значок у мини-карты левой кнопкой или введите /inif tracker." -- AI translated
-L["WhatsNewRollsTitle"] = "Текущие броски" -- AI translated
-L["WhatsNewRolls"] = "Наведите курсор на «Нужно», «Не откажусь» или «Пас», чтобы увидеть игроков, их цвета классов и роли в группе. Пасы теперь учитываются при отслеживании бросков." -- AI translated
-L["WhatsNewShareTitle"] = "Ссылки на добычу в чате" -- AI translated
-L["WhatsNewShare"] = "Выберите канал чата для результатов добычи, статистики игроков или рекордов. В отчёте каждому игроку отведена отдельная строка." -- AI translated
-L["WhatsNewSettingsTitle"] = "Поиск по настройкам" -- AI translated
-L["WhatsNewSettings"] = "Пользуйтесь поиском по настройкам. Для уведомлений и вывода в чат есть отдельные страницы." -- AI translated
+L["WhatsNewIntro"] = "Настройки и окна добычи" -- AI translated
+L["WhatsNewLayoutTitle"] = "Обновлённые окна" -- AI translated
+L["WhatsNewLayout"] = "Настройки, трекер бросков, отчёты для чата, текущие броски и раздел материалов теперь оформлены в одном стиле." -- AI translated
+L["WhatsNewLootWonTitle"] = "Тип броска в выигранной добыче" -- AI translated
+L["WhatsNewLootWon"] = "На вкладке «Выигранная добыча» видно, выбрал ли победитель «Нужно» или «Не откажусь», если iNIF записал его выбор." -- AI translated
+L["WhatsNewDebugTitle"] = "Сведения об игре" -- AI translated
+L["WhatsNewDebug"] = "Включите режим отладки, чтобы увидеть версию и данные сборки WoW в разделе «Об аддоне»." -- AI translated
 L["WhatsNewDismiss"] = "Понятно" -- AI translated
 
 -- ╭────────────────────────────────────────────────────────────────────────────────╮

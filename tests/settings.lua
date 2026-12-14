@@ -25,6 +25,7 @@ function methods:GetChildren() return unpack(self.frames) end
 function methods:GetRegions() return unpack(self.regions) end
 function methods:IsObjectType(kind) return self.kind == kind end
 function methods:CreateTexture() return Widget("Texture", self) end
+function methods:CreateLine() return Widget("Line", self) end
 function methods:CreateFontString() return Widget("FontString", self) end
 function methods:GetFontString() return self.fontObject end
 function methods:SetFontString(text) self.fontObject = text end
@@ -46,6 +47,7 @@ function methods:GetFrameLevel() return 1 end
 function methods:SetPoint(point, ...) self.points = self.points or {}; self.points[point] = { ... } end
 function methods:ClearAllPoints() self.points = nil end
 function methods:GetText() return self.value or "" end
+function methods:SetTextColor(...) self.textColor = { ... } end
 function methods:SetText(value)
     assert(type(value) == "string", "settings controls need a text value")
     local changed = self.value ~= value
@@ -131,11 +133,13 @@ C_AddOns = {
     IsAddOnLoaded = function(name) return installed[name] == true end,
 }
 
-local addon = { Print = noop, DebugMsg = noop, RefreshRollCountLabels = noop, SetDebugMode = noop }
+local addon = { Print = noop }
+function tostringall(...) return ... end
 assert(loadfile("Localization/enUS.lua"))("iNeedIfYouNeed", addon)
 assert(loadfile("Localization/ruRU.lua"))("iNeedIfYouNeed", addon)
 assert(loadfile("iNeedIfYouNeed_Main.lua"))("iNeedIfYouNeed", addon)
 addon.InitializeDatabases()
+assert(loadfile("iNeedIfYouNeed_RollLogic.lua"))("iNeedIfYouNeed", addon)
 local activeRolls = false
 addon.HasActiveRolls = function() return activeRolls end
 assert(loadfile("iNeedIfYouNeed_RollTracking.lua"))("iNeedIfYouNeed", addon)
@@ -167,14 +171,62 @@ end
 
 assert(stub and frame:GetWidth() == 820 and UISpecialFrames[1] == "iNIFSettingsFrame")
 frame:Show()
+local close = assert(Find(frame, function(child)
+    return child.kind == "Button" and child:GetParent().CloseButton == child and child:IsVisible()
+end))
+assert(close:GetWidth() == 28 and close.points.RIGHT and close:GetParent():GetParent() == frame)
+Click(close)
+assert(not frame:IsShown(), "the title bar X closes Settings")
+frame:Show()
+local summary = Text(L.SettingsGeneralSummary)
+local heading = summary:GetParent()
+local originalHeight = heading:GetHeight()
+summary:SetWidth(100)
+addon.ShowTab(1)
+assert(heading:GetHeight() > originalHeight and heading:GetHeight() >= 34 + summary:GetStringHeight(),
+    "wrapped page summaries have room above the settings controls")
+summary:SetWidth(592)
+addon.ShowTab(1)
 local setupHeader = Text(L.SettingsSidebarSetup):GetParent()
 local quickTab = Text(L.Tab2QuickLoot):GetParent()
 Click(setupHeader)
 assert(not quickTab:IsShown(), "the sidebar groups collapse")
 SlashCmdList.iNIF("quickloot")
 assert(quickTab:IsShown() and quickTab.accent:IsShown(), "QuickLoot keeps its slash-command page")
+local sidebar = quickTab:GetParent()
+local sidebarScroll = sidebar:GetParent()
+local companionTab = assert(Find(sidebar, function(child)
+    return child.kind == "FontString" and child.value == L.TabISTPromo
+end)):GetParent()
+assert(not companionTab:IsShown(), "Other Addons starts collapsed")
+sidebarScroll:SetHeight(130)
+sidebarScroll:OnSizeChanged()
+assert(sidebarScroll.ScrollBar:IsShown(), "the sidebar shows its scroll thumb when it overflows")
+sidebarScroll:OnMouseWheel(-1)
+assert(sidebarScroll:GetVerticalScroll() == 30, "the mouse wheel scrolls the sidebar")
+sidebarScroll:OnMouseWheel(1)
+local companionHeader = assert(Find(sidebar, function(child)
+    return child.label and child.label:GetText() == L.SidebarHeaderOtherAddons:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")
+end))
+Click(companionHeader)
+Click(companionTab)
+assert(companionTab.accent:IsShown() and sidebarScroll:GetVerticalScroll() > 0,
+    "selecting a companion page scrolls its highlighted row into view")
+Click(companionHeader)
+assert(not companionTab:IsShown() and companionHeader.label.textColor[1] == 1,
+    "a collapsed group still highlights the current page's group")
+sidebarScroll:SetHeight(340)
+sidebarScroll:OnSizeChanged()
+assert(sidebarScroll:GetVerticalScroll() == 0 and not sidebarScroll.ScrollBar:IsShown(),
+    "the sidebar resets its scroll offset when the groups fit")
 
 local search = Text(L.SettingsSearch):GetParent()
+local searchClear = assert(Find(search, function(child) return child.value == "×" end)):GetParent()
+assert(not searchClear:IsShown())
+search:SetText("guild")
+assert(searchClear:IsShown())
+Click(searchClear)
+assert(search:GetText() == "" and not searchClear:IsShown())
 search:SetText(locale == "ruRU" and L.SettingsNinjaAnnounce or "  ninja party  ")
 search:OnEnterPressed()
 assert(search:GetText() == "" and Text(L.SettingsTabAlerts):IsVisible(), "Enter jumps to the matching page")
@@ -267,8 +319,30 @@ updater.callback()
 assert(enchanter:IsEnabled(), "Enchanter Mode unlocks after the current roll")
 addon.ShowTab(4)
 assert(updater.cancelled, "switching pages stops the Enchanter availability ticker")
+local debug = VisibleCheckbox(L.SettingsDebugMode)
+local buildRows = {
+    {L.AboutGameVersionLabel, addon.GameVersion},
+    {L.AboutTocVersionLabel, addon.GameTocVersion},
+    {L.AboutBuildVersionLabel, addon.GameBuild},
+    {L.AboutBuildDateLabel, addon.GameBuildDate},
+}
+local function CheckBuildInfo(visible)
+    for _, row in ipairs(buildRows) do
+        assert(Text(addon.Colors.iNIF .. row[1] .. addon.Colors.Reset .. tostring(row[2])):IsVisible() == visible)
+    end
+end
+CheckBuildInfo(false)
+debug:SetChecked(true)
+Click(debug)
+assert(iNIFDB.debug, "the About checkbox still enables Debug Mode")
+CheckBuildInfo(true)
+SlashCmdList.iNIF("debug")
+assert(not debug:GetChecked() and not iNIFDB.debug, "the slash command updates the About checkbox")
+CheckBuildInfo(false)
 
-local scroll = assert(Find(frame, function(child) return child.kind == "ScrollFrame" and child:IsVisible() end))
+local scroll = assert(Find(frame, function(child)
+    return child.kind == "ScrollFrame" and child ~= sidebarScroll and child:IsVisible()
+end))
 scroll.ScrollBar.ScrollDownButton:Show()
 assert(not scroll.ScrollBar.ScrollDownButton:IsShown() and scroll.ScrollBar:GetWidth() == 8,
     "Blizzard cannot re-show scrollbar arrows")
@@ -277,7 +351,10 @@ assert(Text(L.SettingsSearchEmpty):IsVisible())
 frame:Hide()
 installed.iRC = true
 frame:Show()
-assert(search:GetText() == "" and Text(L.TabIRC):IsVisible(), "reopening clears search and refreshes companion links")
+assert(search:GetText() == "" and not Text(L.TabIRC):IsVisible(),
+    "reopening clears search and refreshes the collapsed companion links")
+Click(companionHeader)
+assert(Text(L.TabIRC):IsVisible(), "expanding Other Addons shows the updated labels")
 addon.ShowTab(1)
 local openTracker = assert(Find(frame, function(child)
     return child.kind == "Button" and child.value == L.RollTrackerShowButton and child:IsVisible()
@@ -299,14 +376,18 @@ combatFrame:OnEvent("PLAYER_REGEN_ENABLED")
 local whatsNew = assert(addon.WhatsNewFrame)
 assert(whatsNew:IsShown() and UISpecialFrames[#UISpecialFrames] == "iNIFWhatsNewFrame",
     "What's New opens after combat and can close with Escape")
-assert(Find(whatsNew, function(child) return child.value == L.WhatsNewTracker end),
-    "the popup shows localized rollout highlights")
+assert(Find(whatsNew, function(child) return child.value == L.WhatsNewTitle:format("0.7.1") end),
+    "the popup shows the current announcement version")
+for _, key in ipairs({ "WhatsNewLayout", "WhatsNewLootWon", "WhatsNewDebug" }) do
+    assert(Find(whatsNew, function(child) return child.value == L[key] end),
+        "the popup shows the localized highlight " .. key)
+end
 combatFrame:OnEvent("PLAYER_REGEN_DISABLED")
 assert(not whatsNew:IsShown() and not iNIFDB.whatsNewSeenVersion, "combat does not dismiss the release notes")
 combatFrame:OnEvent("PLAYER_REGEN_ENABLED")
 assert(whatsNew:IsShown())
 Click(assert(Find(whatsNew, function(child) return child.kind == "Button" and child.value == L.WhatsNewDismiss end)))
-assert(not whatsNew:IsShown() and iNIFDB.whatsNewSeenVersion == "0.6.1")
+assert(not whatsNew:IsShown() and iNIFDB.whatsNewSeenVersion == "0.7.1")
 local previousCharacter = iNIFCharDB
 iNIFCharDB = {}
 addon.InitializeDatabases()

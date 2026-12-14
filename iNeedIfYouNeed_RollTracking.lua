@@ -35,11 +35,13 @@ local function RefreshLootResult(roll)
     local counts = iNIF.GetLootChoiceCounts(roll)
     result.counts = counts and (counts.need + counts.greed + counts.pass > 0) and counts or nil
     local winner = roll.choicePlayers and roll.choicePlayers[roll.winnerKey]
+    local previousChoice = result.winnerChoice
     if winner and iNIF.IsVisibleLootChoice(roll, winner) then
         result.winnerChoice, result.winnerScore = winner.choice, winner.score
     else
         result.winnerChoice, result.winnerScore = nil, nil
     end
+    if result.winnerChoice ~= previousChoice then iNIF.UpdateRollTracker() end
 end
 
 function iNIF.WarnAmbiguousLootRoll()
@@ -507,6 +509,12 @@ function iNIF.ResolveLootDecision(playerName, itemLink, decision, explicitRollID
     if not selected.processed then return selectedID end
 end
 
+local winnerChoiceLabels = { need = "RollTrackerNeed", greed = "RollTrackerGreed" }
+
+function iNIF.GetLootWinnerChoiceLabel(choice)
+    return iNIF.L[winnerChoiceLabels[choice]]
+end
+
 function iNIF.BuildLootRollReportLine(result, dungeon)
     local L = iNIF.L
     local link = result.itemLink
@@ -535,8 +543,7 @@ function iNIF.BuildLootRollReportLine(result, dungeon)
     end
     if result.itemCount then Append(" ×" .. result.itemCount) end
     if hasWinner then
-        local choices = { need = L["RollTrackerNeed"], greed = L["RollTrackerGreed"] }
-        local detail = choices[result.winnerChoice]
+        local detail = iNIF.GetLootWinnerChoiceLabel(result.winnerChoice)
         if detail and result.winnerScore then detail = detail .. " " .. result.winnerScore end
         if detail then Append(" (" .. detail .. ")") end
     end

@@ -2,6 +2,12 @@
  iNeedIfYouNeed - Changelog
 ================================================================================
 
+v0.7.1 - Settings & Loot Windows
+--------------------------------------------------------------------------------
+[IMPROVED] Settings, Roll Tracker, chat reports, Active Rolls, and Material Split share a cleaner layout and consistent controls.
+[ADDED] Loot Won shows whether each winner rolled Need or Greed when the choice was recorded.
+[ADDED] About shows game version and build details while Debug Mode is enabled.
+
 v0.6.2 - QuickLoot & Whisper Reports
 --------------------------------------------------------------------------------
 [ADDED] QuickLoot Need and Greed rules automatically confirm bind-on-pickup group rolls.
