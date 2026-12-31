@@ -51,43 +51,9 @@ local views = {
     { id = "highlights", label = "RollTrackerHighlights" },
     { id = "loot", label = "RollTrackerLootWon" },
 }
-local countFields = { "needs", "greeds", "passes", "wins", "diceCount", "diceTotal" }
-
-local function AddCounts(totals, player)
-    for _, field in ipairs(countFields) do
-        totals[field] = (totals[field] or 0) + (player[field] or 0)
-    end
-end
-
-local function MergeDiceStats(totals, stats)
-    totals.high = math.max(totals.high or stats.high, stats.high)
-    totals.low = math.min(totals.low or stats.low, stats.low)
-    totals.ones = (totals.ones or 0) + stats.ones
-    totals.hundreds = (totals.hundreds or 0) + stats.hundreds
-    totals.buckets = totals.buckets or { 0, 0, 0, 0, 0 }
-    for index, count in ipairs(stats.buckets) do totals.buckets[index] = totals.buckets[index] + count end
-end
-
-local function CombinePlayers(runs)
-    local players = {}
-    for _, run in ipairs(runs) do
-        for key, player in pairs(run.players) do
-            local combined = players[key]
-            if not combined then
-                combined = { name = player.name }
-                players[key] = combined
-            end
-            combined.class = combined.class or player.class
-            combined.role = combined.role or player.role
-            AddCounts(combined, player)
-            if player.diceStats then
-                combined.diceStats = combined.diceStats or {}
-                MergeDiceStats(combined.diceStats, player.diceStats)
-            end
-        end
-    end
-    return players
-end
+local AddCounts = iNIF.AddRollPlayerCounts
+local MergeDiceStats = iNIF.MergeRollDiceStats
+local CombinePlayers = iNIF.CombineRollPlayers
 
 local function StatValue(player, key)
     if key == "choices" then return player.needs + player.greeds + player.passes end
@@ -579,7 +545,8 @@ local function CreateRollTrackerWindow()
     style.Surface(frame)
     table.insert(UISpecialFrames, frame:GetName())
 
-    local header = style.AppHeader(frame, L["RollTrackerTitle"])
+    local character = iNIF.GetUnitPlayerName("player")
+    local header = style.AppHeader(frame, L["RollTrackerTitle"] .. (character and (" · " .. character) or ""))
     header:EnableMouse(true)
     header:RegisterForDrag("LeftButton")
     header:SetScript("OnDragStart", function() frame:StartMoving() end)
@@ -664,6 +631,34 @@ local function CreateRollTrackerWindow()
         local label = L[showHighlights and "RollTrackerHighlights" or "RollTrackerPlayers"]
         local lines = BuildRollReport(SortedPlayers(sharePlayers, sortKey, reverseSort), shareScope, label, showHighlights)
         OpenReport(lines, label, shareScope)
+    end)
+
+    local merge = CreateFrame("Button", nil, details, "BackdropTemplate")
+    merge:SetSize(145, 25)
+    merge:SetPoint("TOPRIGHT", details, "TOPRIGHT", -12, -9)
+    style.Button(merge)
+    merge:SetText(L["RollTrackerMergePrevious"])
+    merge:SetScript("OnClick", function()
+        local newer = frame.selected
+        local older = iNIF.GetPreviousDungeonRun(newer)
+        if not older then return end
+        local partyMatch = iNIF.GetDungeonRunPartyMatch(newer, older)
+        local confirmText = L["RollTrackerMergeConfirm"]
+        if partyMatch == false then
+            confirmText = confirmText .. "\n\n" .. L["RollTrackerMergePartyMismatch"]
+        elseif partyMatch == nil then
+            confirmText = confirmText .. "\n\n" .. L["RollTrackerMergePartyUnknown"]
+        end
+        StaticPopupDialogs["INIF_MERGE_DUNGEON_RUNS"] = {
+            text = confirmText,
+            button1 = L["RollTrackerMerge"], button2 = CANCEL,
+            OnAccept = function(_, data)
+                if iNIF.MergeDungeonRuns(data.newer, data.older) then frame:Refresh(true) end
+            end,
+            timeout = 0, whileDead = true, hideOnEscape = true,
+        }
+        StaticPopup_Show("INIF_MERGE_DUNGEON_RUNS", older.dungeon .. " · " .. date("%Y-%m-%d %H:%M", older.startedAt),
+            newer.dungeon .. " · " .. date("%Y-%m-%d %H:%M", newer.startedAt), { newer = newer, older = older })
     end)
 
     local function SetRunLabel(index, run, name, subtitle)
@@ -864,6 +859,9 @@ local function CreateRollTrackerWindow()
 
         rowIndex, height = 0, 0
         local combined = selected == allDungeons
+        local canMerge = selected and selected.dungeon and iNIF.GetPreviousDungeonRun(selected) ~= nil
+        merge:SetShown(canMerge == true)
+        runTitle:SetWidth(canMerge and contentWidth - 150 or contentWidth)
         local showHighlights = selected ~= nil and self.view == "highlights"
         local showShare = selected ~= nil and not combined and self.view ~= "loot"
         for id, button in pairs(viewButtons) do

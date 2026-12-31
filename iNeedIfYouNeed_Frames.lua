@@ -20,12 +20,50 @@ local Title = iNIF.Title
 local Version = iNIF.Version
 local activeRolls = iNIF.activeRolls
 local quickLootBinds = {}
+local cancelledRolls = {}
 local AceComm = iNIF.AceComm
 local LDBroker = iNIF.LDBroker
 local LDBIcon = iNIF.LDBIcon
 local Print = function(...) return iNIF.Print(...) end
 local CountTable = function(...) return iNIF.CountTable(...) end
 local UpdateAllCheckboxes = iNIF.UpdateAllCheckboxes
+
+local function RemoveWaitingRoll(rollID)
+    local container = _G.GroupLootContainer
+    local waiting = container and container.waitingRolls
+    if not iNIF.IsSafeValue(waiting) or type(waiting) ~= "table" then return end
+    for index = #waiting, 1, -1 do
+        local entry = waiting[index]
+        if iNIF.IsSafeValue(entry) and type(entry) == "table" and iNIF.IsSafeValue(entry.rollID) and entry.rollID == rollID then
+            table.remove(waiting, index)
+        end
+    end
+end
+
+local function ClearCancelledRollUI(rollID)
+    -- Blizzard's four frames only receive cancellations while they are shown.
+    -- A QuickLoot roll may finish while its entry is still in waitingRolls.
+    RemoveWaitingRoll(rollID)
+    local token = {}
+    cancelledRolls[rollID] = token
+    C_Timer.After(0, function()
+        if cancelledRolls[rollID] ~= token then return end
+        -- START/CANCEL can be nested before Blizzard has finished inserting the
+        -- queued entry. Recheck after the native event handlers have run.
+        RemoveWaitingRoll(rollID)
+        local container = _G.GroupLootContainer
+        if container and type(GroupLootContainer_RemoveFrame) == "function" then
+            for _, frame in ipairs(iNIF.GetLootRollFrames()) do
+                if frame:IsShown() and iNIF.IsSafeValue(frame.rollID) and frame.rollID == rollID then
+                    -- Use the container's removal path so another waiting roll
+                    -- can take the released slot. Never hide a newly reused frame.
+                    pcall(GroupLootContainer_RemoveFrame, container, frame)
+                end
+            end
+        end
+        cancelledRolls[rollID] = nil
+    end)
+end
 
 local function StripLootPrefix(text)
     text = text:gsub("^|HlootHistory:[^|]*|h[^|]*|h:%s*", "")
@@ -138,7 +176,7 @@ end
 -- The winner chat message may arrive after CANCEL_LOOT_ROLL. Retain completed
 -- rolls briefly so the tracker can record late results.
 local function TrackLootRollWin(playerName, itemLink)
-    if not iNIFDB.rollTracker then return false end
+    if not iNIFCharDB.rollTracker then return false end
     local roll = iNIF.FindTrackedLootRoll(itemLink)
     if not roll then return false end
     return iNIF.TrackRollWin(roll, playerName, itemLink)
@@ -239,13 +277,28 @@ local function OnEvent(self, event, ...)
         local changedName, _, _, newRole = ...
         iNIF.RefreshTrackedRollRoles(iNIF.RefreshGroupRoster(changedName, newRole))
     elseif event == "GROUP_ROSTER_UPDATE" or event == "PLAYER_ROLES_ASSIGNED" or event == "PLAYER_REGEN_ENABLED" then
-        iNIF.RefreshTrackedRollRoles(iNIF.RefreshGroupRoster())
+        local roster = iNIF.RefreshGroupRoster()
+        iNIF.RefreshTrackedRollRoles(roster)
+        if event == "GROUP_ROSTER_UPDATE" then iNIF.RefreshDungeonRoster(roster) end
+
+    elseif event == "PLAYER_DEAD" then
+        iNIF.NoteDungeonDeath()
+
+    elseif event == "PLAYER_ALIVE" or event == "PLAYER_UNGHOST" then
+        iNIF.NoteDungeonResurrection()
+
+    elseif event == "GROUP_LEFT" or event == "GROUP_JOINED" then
+        local category = ...
+        if not LE_PARTY_CATEGORY_INSTANCE or category ~= LE_PARTY_CATEGORY_INSTANCE then
+            iNIF.ClearDungeonCorpseReturn()
+        end
 
     elseif event == "START_LOOT_ROLL" then
         local rollID, rollTime, lootHandle = ...
         if type(rollID) ~= "number" or type(rollTime) ~= "number" then return end
         if not iNIF.IsSafeValue(rollID) or not iNIF.IsSafeValue(rollTime) then return end
         quickLootBinds[rollID] = nil
+        cancelledRolls[rollID] = nil
         iNIF:DebugMsg("START_LOOT_ROLL: " .. tostring(rollID))
 
         -- Don't process if addon is disabled
@@ -299,9 +352,12 @@ local function OnEvent(self, event, ...)
             quickLootAutoToggle = qlAutoToggle,  -- QuickLoot Auto Toggle: pre-check checkbox
         }
 
+        local prepared = false
         if qlInstant then
-            if iNIFDB.rollTracker then
+            local quickRoll = activeRolls[rollID]
+            if iNIFCharDB.rollTracker then
                 iNIF.PrepareLootRoll(rollID)
+                prepared = true
             else
                 activeRolls[rollID] = nil
             end
@@ -321,22 +377,25 @@ local function OnEvent(self, event, ...)
             local ok, result = pcall(RollOnLoot, rollID, qlAction)
             if not ok or not iNIF.IsSafeValue(result) or result == false then
                 quickLootBinds[rollID] = nil
-                local roll = activeRolls[rollID]
-                if roll then roll.processed = false end
                 iNIF:DebugMsg("QuickLoot roll could not be submitted", 2)
+                if cancelledRolls[rollID] or (activeRolls[rollID] and activeRolls[rollID] ~= quickRoll) then return end
+                -- Keep a failed automatic choice available for manual rolling,
+                -- including when its frame is still waiting for a visible slot.
+                activeRolls[rollID] = quickRoll
+                quickRoll.processed = false
+            else
+                if pending and quickLootBinds[rollID] == pending then
+                    C_Timer.After(rollDuration, function()
+                        if quickLootBinds[rollID] == pending then quickLootBinds[rollID] = nil end
+                    end)
+                end
+                print(L["PrintPrefix"] .. string.format(L["QuickLootAutoRoll"], actionName, itemLink or name))
+                iNIF:DebugMsg("QuickLoot: Rolled " .. actionName .. " on " .. tostring(name), 3)
                 return
             end
-            if pending and quickLootBinds[rollID] == pending then
-                C_Timer.After(rollDuration, function()
-                    if quickLootBinds[rollID] == pending then quickLootBinds[rollID] = nil end
-                end)
-            end
-            print(L["PrintPrefix"] .. string.format(L["QuickLootAutoRoll"], actionName, itemLink or name))
-            iNIF:DebugMsg("QuickLoot: Rolled " .. actionName .. " on " .. tostring(name), 3)
-            return
         end
 
-        iNIF.PrepareLootRoll(rollID)
+        if not prepared then iNIF.PrepareLootRoll(rollID) end
         iNIF:DebugMsg("Started timer for rollID: " .. rollID .. ", stored itemLink: " .. tostring(activeRolls[rollID].itemLink) .. ", duration: " .. string.format("%.1fs", rollDuration))
 
         -- Find and enhance the roll frame (give ElvUI extra time to skin the frame)
@@ -397,12 +456,15 @@ local function OnEvent(self, event, ...)
     elseif event == "CANCEL_LOOT_ROLL" then
         local rollID = ...
         if type(rollID) ~= "number" or not iNIF.IsSafeValue(rollID) then return end
+        if (iNIFDB and iNIFDB.enabled) or activeRolls[rollID] or quickLootBinds[rollID] then ClearCancelledRollUI(rollID) end
         quickLootBinds[rollID] = nil
         iNIF:DebugMsg("CANCEL_LOOT_ROLL: " .. tostring(rollID))
         iNIF.CompleteLootRoll(rollID)
 
     elseif event == "CANCEL_ALL_LOOT_ROLLS" then
         quickLootBinds = {}
+        cancelledRolls = {}
+        for rollID in pairs(activeRolls) do iNIF.CompleteLootRoll(rollID) end
 
     elseif event == "LOOT_HISTORY_UPDATE_DROP" then
         iNIF.TrackLootHistoryDrop(...)
@@ -417,6 +479,9 @@ local function OnEvent(self, event, ...)
         if type(message) ~= "string" or not iNIF.IsSafeValue(message) then return end
 
         local cleanMessage = StripLootPrefix(message)
+        if event == "CHAT_MSG_SYSTEM" and MatchGlobalFormat(cleanMessage, _G.INSTANCE_RESET_SUCCESS) then
+            iNIF.ClearDungeonCorpseReturn()
+        end
 
         local playerName, itemLink = MatchRollSelection(
             cleanMessage, "Need", _G.LOOT_ROLL_NEED, _G.LOOT_ROLL_NEED_SELF)
@@ -549,6 +614,7 @@ local function OnEvent(self, event, ...)
 
     elseif event == "PLAYER_ENTERING_WORLD" then
         quickLootBinds = {}
+        cancelledRolls = {}
         iNIF.UpdateDungeonRollRun()
         local isLogin, isReload = ...
         if not isLogin and not isReload then
@@ -580,6 +646,11 @@ RegisterForeverEvent("ADDON_LOADED")
 RegisterForeverEvent("PLAYER_LOGIN")
 RegisterForeverEvent("PLAYER_ENTERING_WORLD")
 RegisterForeverEvent("GROUP_ROSTER_UPDATE")
+RegisterForeverEvent("GROUP_LEFT")
+RegisterForeverEvent("GROUP_JOINED")
+RegisterForeverEvent("PLAYER_DEAD")
+RegisterForeverEvent("PLAYER_ALIVE")
+RegisterForeverEvent("PLAYER_UNGHOST")
 RegisterForeverEvent("PLAYER_ROLES_ASSIGNED")
 RegisterForeverEvent("ROLE_CHANGED_INFORM")
 RegisterForeverEvent("PLAYER_REGEN_ENABLED")

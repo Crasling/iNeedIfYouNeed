@@ -148,7 +148,7 @@ for _, path in ipairs({ "Localization/enUS.lua", "iNeedIfYouNeed_Main.lua",
 end
 iNIF.InitializeDatabases()
 iNIFDB.partyMessages, iNIFDB.ninjaDetection, iNIFDB.debug = false, false, true
-GroupLootContainer = { rollFrames = {} }
+GroupLootContainer = { rollFrames = {}, waitingRolls = {} }
 local function event(kind, ...) iNIF.eventFrame.OnEvent(iNIF.eventFrame, kind, ...) end
 local function start(id, link, lootHandle)
     itemLinks[id] = link
@@ -165,11 +165,12 @@ end
 local function reset()
     for key in pairs(iNIF.activeRolls) do iNIF.activeRolls[key] = nil end
     GroupLootContainer.rollFrames = {}
+    GroupLootContainer.waitingRolls = {}
     iNIF.recentlyCompletedRolls = {}
     iNIF.rollTracker = { players = {}, totalRolls = 0, history = {} }
     submissions, timers = {}, {}
     iNIFDB.enchanterMode = false
-    iNIFDB.rollTracker = true
+    iNIFCharDB.rollTracker = true
 end
 local function advance(seconds)
     now = now + seconds
@@ -237,7 +238,7 @@ assert(#iNIF.rollTracker.history == 0, "ambiguous win/receipt lines do not inven
 print("PASS: identical copies stay separate, counters do not merge, monitoring pauses safely, and late chat stays ambiguous")
 
 reset()
-iNIFDB.rollTracker = false
+iNIFCharDB.rollTracker = false
 first = start(12, link)
 event("CANCEL_LOOT_ROLL", 12)
 second = start(13, link)
@@ -642,10 +643,10 @@ do
         "login in the saved active dungeon continues that run")
 
     enter(nil)
-    iNIFDB.rollTracker = false
+    iNIFCharDB.rollTracker = false
     enter("Untracked Dungeon", 300)
     assert(runs[1].dungeon == "Test Dungeon 10", "disabled tracker does not create a run")
-    iNIFDB.rollTracker = true
+    iNIFCharDB.rollTracker = true
     iNIF.UpdateDungeonRollRun()
     assert(runs[1].dungeon == "Untracked Dungeon" and #runs == 10)
 
@@ -668,7 +669,7 @@ end
 
 do
     reset()
-    iNIFDB.rollTracker = false
+    iNIFCharDB.rollTracker = false
     local originalInfo, originalRoll = GetLootRollItemInfo, RollOnLoot
     local originalConfirm, originalHide = ConfirmLootRoll, StaticPopup_Hide
     local confirmed, dismissed = {}, {}
@@ -750,6 +751,84 @@ do
     GetLootRollItemInfo, RollOnLoot = originalInfo, originalRoll
     ConfirmLootRoll, StaticPopup_Hide = originalConfirm, originalHide
     print("PASS: QuickLoot confirms only eligible bind-on-pickup Need and Greed rolls")
+end
+
+do
+    reset()
+    iNIFCharDB.rollTracker = false
+    local originalRoll, originalRemove = RollOnLoot, GroupLootContainer_RemoveFrame
+    local quickLoot = iNIFCharDB.quickLoot
+    local visible = {}
+    for id = 200, 203 do
+        local _, frame = start(id, link:gsub("item:123", "item:" .. id))
+        enhance(frame)
+        visible[#visible + 1] = frame
+    end
+    quickLoot["Test Item"] = 2
+    itemLinks[204] = link
+    GroupLootContainer.waitingRolls = { { rollID = 204, rollTime = 60000 }, { rollID = 205, rollTime = 60000 } }
+    event("START_LOOT_ROLL", 204, 60000)
+    assert(#submissions == 1 and submissions[1].id == 204, "QuickLoot still submits the queued fifth item")
+    event("CANCEL_LOOT_ROLL", 204)
+    assert(#GroupLootContainer.waitingRolls == 1 and GroupLootContainer.waitingRolls[1].rollID == 205,
+        "a completed queued roll is removed without discarding the next item")
+    advance(0.01)
+    for _, frame in ipairs(visible) do assert(frame:IsShown(), "unrelated visible loot remains available") end
+
+    itemLinks[206] = link
+    function RollOnLoot(id, choice)
+        originalRoll(id, choice)
+        event("CANCEL_LOOT_ROLL", id)
+    end
+    event("START_LOOT_ROLL", 206, 60000)
+    -- Simulate native insertion/promotion after a synchronous cancellation.
+    table.insert(GroupLootContainer.waitingRolls, { rollID = 206, rollTime = 60000 })
+    local stale = widget()
+    stale.rollID = 206
+    stale:Show()
+    GroupLootContainer.rollFrames[206] = stale
+    local removals = 0
+    function GroupLootContainer_RemoveFrame(container, frame)
+        assert(frame == stale and frame.rollID == 206)
+        removals = removals + 1
+        frame:Hide()
+        container.rollFrames[206] = nil
+        local nextRoll = table.remove(container.waitingRolls, 1)
+        if nextRoll then
+            frame.rollID = nextRoll.rollID
+            container.rollFrames[frame.rollID] = frame
+            frame:Show()
+        end
+    end
+    advance(0.01)
+    assert(removals == 1 and stale:IsShown() and stale.rollID == 205 and #GroupLootContainer.waitingRolls == 0,
+        "late stale frames are released through Blizzard's container and the next roll can use the slot")
+
+    GroupLootContainer_RemoveFrame = originalRemove
+    function RollOnLoot() return false end
+    itemLinks[207] = link
+    event("START_LOOT_ROLL", 207, 60000)
+    assert(iNIF.activeRolls[207] and not iNIF.activeRolls[207].processed,
+        "failed QuickLoot stays available even when history tracking is disabled")
+    local manual = widget()
+    manual.rollID = 207
+    manual:Show()
+    GroupLootContainer.rollFrames[207] = manual
+    enhance(manual)
+    advance(0.2)
+    assert(iNIF.activeRolls[207].frame == manual, "a manually available queued roll attaches to its new frame")
+    quickLoot["Test Item"] = nil
+    event("CANCEL_LOOT_ROLL", 208)
+    itemLinks[208] = link
+    event("START_LOOT_ROLL", 208, 60000)
+    table.insert(GroupLootContainer.waitingRolls, { rollID = 208, rollTime = 60000 })
+    advance(0.01)
+    assert(GroupLootContainer.waitingRolls[1].rollID == 208 and iNIF.activeRolls[208],
+        "a new roll with a reused ID is immune to the previous cancellation callback")
+    event("CANCEL_ALL_LOOT_ROLLS")
+    assert(not next(iNIF.activeRolls), "global cancellation clears outstanding roll monitoring")
+    RollOnLoot = originalRoll
+    print("PASS: four visible rolls and a queued QuickLoot, late cancellation/frame reuse, and manual fallback after a failed automatic choice")
 end
 
 do
@@ -1240,7 +1319,7 @@ do
 
     inParty = true
     unfamiliarHealName = true
-    iNIFDB.rollTracker, iNIFDB.showRollCounts = false, false
+    iNIFCharDB.rollTracker, iNIFDB.showRollCounts = false, false
     local duplicateLink = link:gsub("item:123", "item:711")
     local _, firstCopy = start(111, duplicateLink, 911)
     enhance(firstCopy)
@@ -1296,7 +1375,144 @@ do
     reset()
     event("PLAYER_LOGIN")
     advance(0.51)
-    assert(not whatsNew:IsShown() and iNIFDB.whatsNewSeenVersion == "0.7.1",
+    assert(not whatsNew:IsShown() and iNIFDB.whatsNewSeenVersion == "0.7.2",
         "later logins honor the account's dismissal")
     print("PASS: login presents What's New once for this account and release")
+end
+
+do
+    reset()
+    iNIFCharDB.dungeonRolls = {}
+    local originalUnitName, originalDead, originalGroupCount, originalInGroup = UnitName, UnitIsDeadOrGhost, GetNumGroupMembers, IsInGroup
+    local originalResetMessage = INSTANCE_RESET_SUCCESS
+    local dead, member, rosterUnavailable = false, "Same Player", false
+    function UnitIsDeadOrGhost() return dead end
+    function IsInGroup() return true end
+    function GetNumGroupMembers() return 2 end
+    function UnitName(unit)
+        if unit == "player" then return "Local Player" end
+        return rosterUnavailable and hidden or member
+    end
+    local function enterDungeon()
+        dungeonName, dungeonMap, currentInstanceType = "Scholomance", 289, "party"
+        event("PLAYER_ENTERING_WORLD", false, false)
+    end
+    local function leaveDungeon()
+        dungeonName, dungeonMap, currentInstanceType = nil, nil, nil
+        event("PLAYER_ENTERING_WORLD", false, false)
+    end
+    local function corpseRun()
+        dead = true
+        event("PLAYER_DEAD")
+        leaveDungeon()
+    end
+    enterDungeon()
+    local runs = iNIFCharDB.dungeonRolls
+    local first = runs[1]
+    assert(first.groupRoster and #runs == 1)
+    corpseRun()
+    assert(first.endedAt and first.corpseReturn, "a corpse release records a resumable departure")
+    advance(180)
+    rosterUnavailable = true
+    enterDungeon()
+    assert(#runs == 1 and first.endedAt, "wait for an unreadable returning party before creating a second run")
+    rosterUnavailable = false
+    event("GROUP_ROSTER_UPDATE")
+    dead = false
+    event("PLAYER_UNGHOST")
+    assert(#runs == 1 and not first.endedAt and not first.corpseReturn, "the same party resumes the original run after a corpse walk")
+    local firstRoll, firstFrame = start(220, link)
+    enhance(firstFrame)
+    assert(firstRoll.tracker == first)
+
+    corpseRun()
+    member = "Replacement Player"
+    event("GROUP_ROSTER_UPDATE")
+    dead = false
+    enterDungeon()
+    local second = runs[1]
+    assert(#runs == 2 and second ~= first and first.endedAt, "a changed party starts another dungeon record")
+    assert(iNIF.GetDungeonRunPartyMatch(second, first) == false,
+        "equal-sized parties with a replaced member must be distinguished")
+    corpseRun()
+    INSTANCE_RESET_SUCCESS = "%s has been reset."
+    event("CHAT_MSG_SYSTEM", "Scholomance has been reset.")
+    dead = false
+    enterDungeon()
+    assert(#runs == 3 and runs[1] ~= second, "an instance reset prevents resuming a corpse-run record")
+    local third = runs[1]
+    corpseRun()
+    advance(31 * 60)
+    dead = false
+    enterDungeon()
+    local fourth = runs[1]
+    assert(#runs == 4 and fourth ~= third, "a long absence starts a new record")
+
+    -- Older split records carry the original player totals, dice and loot.
+    local olderResult = { itemLink = link, winner = "Local Player" }
+    local newerResult = { itemLink = variant, winner = "Local Player" }
+    third.players["local player"] = { name = "Local Player", needs = 1, greeds = 2, passes = 0, wins = 1,
+        diceCount = 2, diceTotal = 100, diceStats = { high = 99, low = 1, ones = 1, hundreds = 0, buckets = { 1, 0, 0, 0, 1 } } }
+    fourth.players["local player"] = { name = "Local Player", needs = 2, greeds = 0, passes = 1, wins = 1,
+        diceCount = 2, diceTotal = 150, diceStats = { high = 100, low = 50, ones = 0, hundreds = 1, buckets = { 0, 0, 1, 0, 1 } } }
+    third.totalRolls, fourth.totalRolls = 3, 3
+    third.history, fourth.history = { olderResult }, { newerResult }
+    local olderStart = third.startedAt
+    local lateRoll = { tracker = third }
+    iNIF.recentlyCompletedRolls[#iNIF.recentlyCompletedRolls + 1] = { roll = lateRoll, endTime = GetTime() }
+    assert(iNIF.GetPreviousDungeonRun(fourth) == third)
+    assert(not iNIF.MergeDungeonRuns(fourth, first), "nonadjacent records cannot be merged")
+    if not iNIF.rollTrackerWindow:IsShown() then iNIF.ToggleRollTracker() end
+    local tracker = iNIF.rollTrackerWindow
+    tracker.selected = fourth
+    tracker:Refresh(true)
+    local merge = ChildWithText(tracker, iNIF.L.RollTrackerMergePrevious)
+    assert(merge:IsShown())
+    StaticPopupDialogs = {}
+    local dialogData
+    function StaticPopup_Show(kind, older, newer, data)
+        assert(kind == "INIF_MERGE_DUNGEON_RUNS" and older:find("Scholomance") and newer:find("Scholomance"))
+        dialogData = data
+    end
+    tracker.selected = second
+    tracker:Refresh(true)
+    merge:OnClick()
+    assert(dialogData.newer == second and dialogData.older == first and #runs == 4)
+    assert(StaticPopupDialogs.INIF_MERGE_DUNGEON_RUNS.text:find(iNIF.L.RollTrackerMergePartyMismatch, 1, true),
+        "same dungeon name with different party members requires an explicit warning")
+
+    tracker.selected = fourth
+    tracker:Refresh(true)
+    local oldRoster = third.groupRoster
+    third.groupRoster = nil
+    merge:OnClick()
+    assert(StaticPopupDialogs.INIF_MERGE_DUNGEON_RUNS.text:find(iNIF.L.RollTrackerMergePartyMismatch, 1, true),
+        "legacy runs are compared using the available recorded player names")
+    fourth.groupRoster = nil
+    merge:OnClick()
+    assert(StaticPopupDialogs.INIF_MERGE_DUNGEON_RUNS.text:find(iNIF.L.RollTrackerMergePartyUnknown, 1, true),
+        "matching recorded players alone cannot verify the entire party")
+    third.groupRoster, fourth.groupRoster = oldRoster, oldRoster
+    merge:OnClick()
+    assert(dialogData.newer == fourth and dialogData.older == third and #runs == 4)
+    assert(StaticPopupDialogs.INIF_MERGE_DUNGEON_RUNS.text == iNIF.L.RollTrackerMergeConfirm,
+        "identical complete party rosters retain the normal merge confirmation")
+    StaticPopupDialogs.INIF_MERGE_DUNGEON_RUNS.OnAccept(nil, dialogData)
+    local player = fourth.players["local player"]
+    assert(#runs == 3 and runs[1] == fourth and fourth.startedAt == olderStart and not fourth.endedAt)
+    assert(fourth.totalRolls == 6 and player.needs == 3 and player.greeds == 2 and player.passes == 1 and player.wins == 2)
+    assert(player.diceCount == 4 and player.diceTotal == 250 and player.diceStats.high == 100 and player.diceStats.low == 1
+        and player.diceStats.ones == 1 and player.diceStats.hundreds == 1 and player.diceStats.buckets[5] == 2)
+    assert(fourth.history[1] == olderResult and fourth.history[2] == newerResult and lateRoll.tracker == fourth,
+        "merge preserves chronological loot, weighted dice statistics and late roll destinations")
+    assert(not iNIF.MergeDungeonRuns(fourth, third), "repeated confirmation cannot merge the same run twice")
+    tracker.selected = second
+    tracker:Refresh(true)
+    merge:OnClick()
+    assert(#runs == 3 and StaticPopupDialogs.INIF_MERGE_DUNGEON_RUNS.text:find(iNIF.L.RollTrackerMergePartyMismatch, 1, true))
+    StaticPopupDialogs.INIF_MERGE_DUNGEON_RUNS.OnAccept(nil, dialogData)
+    assert(#runs == 2 and firstRoll.tracker == second, "a confirmed mixed-party merge keeps the original roll destination")
+    UnitName, UnitIsDeadOrGhost, GetNumGroupMembers, IsInGroup = originalUnitName, originalDead, originalGroupCount, originalInGroup
+    INSTANCE_RESET_SUCCESS = originalResetMessage
+    print("PASS: corpse-run continuation, delayed roster, changed party, reset, timeout, and confirmed saved-run merge with complete statistics")
 end

@@ -184,7 +184,6 @@ if not iNIFDB then
         enchanterAnnounceResults = true, -- Announce disenchant material results to party
         ninjaDetection = true, -- Enable ninja detection (flag wrong armor type needs)
         ninjaAnnounce = false, -- Announce ninja to party/raid (off by default)
-        rollTracker = true, -- Enable roll fairness tracking
         showRollCounts = true, -- Show Need/Greed/Pass counters on the roll frame
         ChatFrames = {}, -- Chat Output Routing
         minimapButton = {
@@ -209,13 +208,16 @@ function iNIF.InitializeDatabases()
     if iNIFDB.enchanterAnnounceResults == nil then iNIFDB.enchanterAnnounceResults = true end
     if iNIFDB.ninjaDetection == nil then iNIFDB.ninjaDetection = true end
     if iNIFDB.ninjaAnnounce == nil then iNIFDB.ninjaAnnounce = false end
-    if iNIFDB.rollTracker == nil then iNIFDB.rollTracker = true end
     if iNIFDB.showRollCounts == nil then iNIFDB.showRollCounts = true end
     -- Per-character saved variables
     if not iNIFCharDB then iNIFCharDB = {} end
     if not iNIFCharDB.quickLoot then iNIFCharDB.quickLoot = {} end
     if not iNIFCharDB.quickLootLinks then iNIFCharDB.quickLootLinks = {} end
     if not iNIFCharDB.dungeonRolls then iNIFCharDB.dungeonRolls = {} end
+    -- Existing characters inherit the former account setting once.
+    if type(iNIFCharDB.rollTracker) ~= "boolean" then
+        iNIFCharDB.rollTracker = iNIFDB.rollTracker ~= false
+    end
 end
 
 -- ╭────────────────────────────────────────────────────────────────────────────────╮

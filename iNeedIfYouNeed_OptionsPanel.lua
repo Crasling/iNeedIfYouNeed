@@ -263,6 +263,11 @@ local function CreateSectionHeader(parent, text, yOffset)
     return header, yOffset - 34
 end
 
+local function CheckboxDatabase(settingKey)
+    if settingKey == "rollTracker" then return iNIFCharDB end
+    return iNIFDB
+end
+
 -- Helper: Create checkbox
 local function CreateSettingsCheckbox(parent, label, descText, yOffset, settingKey)
     if parent.IndexSetting then parent:IndexSetting(label, yOffset, descText) end
@@ -279,14 +284,14 @@ local function CreateSettingsCheckbox(parent, label, descText, yOffset, settingK
     cb.Text:SetPoint("RIGHT", parent, "RIGHT", -20, 0)
     cb.Text:SetJustifyH("LEFT")
     cb.Text:SetWordWrap(false)
-    cb:SetChecked(iNIFDB[settingKey])
+    cb:SetChecked(CheckboxDatabase(settingKey)[settingKey])
 
     -- Register this checkbox for live updates
     table.insert(iNIF.CheckboxRegistry[settingKey], cb)
 
     cb:SetScript("OnClick", function(self)
         local checked = self:GetChecked() and true or false
-        iNIFDB[settingKey] = checked
+        CheckboxDatabase(settingKey)[settingKey] = checked
 
         -- Don't show debug message for the debug checkbox itself (handled separately)
         if settingKey ~= "debug" then
@@ -1646,8 +1651,9 @@ function iNIF.CreateOptionsPanel()
 
         -- Refresh checkboxes
         for key, cb in pairs(checkboxRefs) do
-            if iNIFDB[key] ~= nil then
-                cb:SetChecked(iNIFDB[key])
+            local value = CheckboxDatabase(key)[key]
+            if value ~= nil then
+                cb:SetChecked(value)
             end
         end
         RefreshNinjaAlert()
@@ -1687,7 +1693,7 @@ function iNIF.CreateOptionsPanel()
 end
 
 -- Update the version and highlights together when preparing a new announcement.
-local WHATS_NEW_VERSION = "0.7.1"
+local WHATS_NEW_VERSION = "0.7.2"
 
 local function WhatsNewCombatLocked()
     return iNIF.InCombat or (InCombatLockdown and InCombatLockdown())
@@ -1730,7 +1736,7 @@ local function CreateWhatsNewPanel()
     rule:SetColorTexture(1, 0.59, 0.09, 0.5)
 
     local y = -74
-    for _, key in ipairs({ "WhatsNewLayout", "WhatsNewLootWon", "WhatsNewDebug" }) do
+    for _, key in ipairs({ "WhatsNewQuickLoot", "WhatsNewDungeonReturn", "WhatsNewCharacterTracker" }) do
         local heading = frame:CreateFontString(nil, "OVERLAY", "GameFontNormal")
         heading:SetPoint("TOPLEFT", frame, "TOPLEFT", 25, y)
         heading:SetText(L[key .. "Title"])

@@ -121,6 +121,10 @@ NUM_CHAT_WINDOWS = 3
 local windows = { "General", "Guild", "Combat Log" }
 function GetChatWindowInfo(index) return windows[index] end
 function GetBuildInfo() return "1.60.1", "70959", "Nov 13 2026", 16001 end
+function UnitName() return "Test Character" end
+function IsInInstance() return false, "none" end
+function IsInGroup() return false end
+time = os.time
 function GetLocale() return locale end
 function strtrim(value) return value:match("^%s*(.-)%s*$") end
 string.trim = strtrim
@@ -356,12 +360,43 @@ assert(search:GetText() == "" and not Text(L.TabIRC):IsVisible(),
 Click(companionHeader)
 assert(Text(L.TabIRC):IsVisible(), "expanding Other Addons shows the updated labels")
 addon.ShowTab(1)
+local trackRolls = VisibleCheckbox(L.SettingsRollTracker)
+local originalCharacter = iNIFCharDB
+local originalRuns = originalCharacter.dungeonRolls
+trackRolls:SetChecked(false)
+Click(trackRolls)
+assert(originalCharacter.rollTracker == false and iNIFDB.rollTracker == nil)
+iNIFCharDB = {}
+addon.InitializeDatabases()
+assert(iNIFCharDB.rollTracker == true and iNIFCharDB.dungeonRolls ~= originalRuns)
+frame:Hide()
+frame:Show()
+assert(trackRolls:GetChecked(), "the tracker toggle follows the character database")
+iNIFCharDB = originalCharacter
+addon.InitializeDatabases()
+frame:Hide()
+frame:Show()
+assert(not trackRolls:GetChecked() and iNIFCharDB.dungeonRolls == originalRuns)
+trackRolls:SetChecked(true)
+Click(trackRolls)
+local legacyCharacter = { dungeonRolls = {} }
+iNIFDB.rollTracker = false
+iNIFCharDB = legacyCharacter
+addon.InitializeDatabases()
+assert(legacyCharacter.rollTracker == false, "legacy account preference is inherited once")
+legacyCharacter.rollTracker = true
+addon.InitializeDatabases()
+assert(legacyCharacter.rollTracker == true, "migration preserves the character preference")
+iNIFCharDB, iNIFDB.rollTracker = originalCharacter, nil
+frame:Hide()
+frame:Show()
 local openTracker = assert(Find(frame, function(child)
     return child.kind == "Button" and child.value == L.RollTrackerShowButton and child:IsVisible()
 end))
 Click(openTracker)
 local tracker = addon.rollTrackerWindow
 assert(tracker:IsShown() and UISpecialFrames[2] == "iNIFRollTracker")
+assert(Find(tracker, function(child) return child.value and type(child.value) == "string" and child.value:find("Test Character", 1, true) end))
 assert(Find(tracker, function(child) return child.value == L.RollTrackerNoDungeons end):IsVisible())
 SlashCmdList.iNIF("luck")
 assert(not tracker:IsShown(), "the old slash command still toggles the same tracker")
@@ -376,9 +411,9 @@ combatFrame:OnEvent("PLAYER_REGEN_ENABLED")
 local whatsNew = assert(addon.WhatsNewFrame)
 assert(whatsNew:IsShown() and UISpecialFrames[#UISpecialFrames] == "iNIFWhatsNewFrame",
     "What's New opens after combat and can close with Escape")
-assert(Find(whatsNew, function(child) return child.value == L.WhatsNewTitle:format("0.7.1") end),
+assert(Find(whatsNew, function(child) return child.value == L.WhatsNewTitle:format("0.7.2") end),
     "the popup shows the current announcement version")
-for _, key in ipairs({ "WhatsNewLayout", "WhatsNewLootWon", "WhatsNewDebug" }) do
+for _, key in ipairs({ "WhatsNewQuickLoot", "WhatsNewDungeonReturn", "WhatsNewCharacterTracker" }) do
     assert(Find(whatsNew, function(child) return child.value == L[key] end),
         "the popup shows the localized highlight " .. key)
 end
@@ -387,7 +422,7 @@ assert(not whatsNew:IsShown() and not iNIFDB.whatsNewSeenVersion, "combat does n
 combatFrame:OnEvent("PLAYER_REGEN_ENABLED")
 assert(whatsNew:IsShown())
 Click(assert(Find(whatsNew, function(child) return child.kind == "Button" and child.value == L.WhatsNewDismiss end)))
-assert(not whatsNew:IsShown() and iNIFDB.whatsNewSeenVersion == "0.7.1")
+assert(not whatsNew:IsShown() and iNIFDB.whatsNewSeenVersion == "0.7.2")
 local previousCharacter = iNIFCharDB
 iNIFCharDB = {}
 addon.InitializeDatabases()

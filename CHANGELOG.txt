@@ -2,6 +2,13 @@
  iNeedIfYouNeed - Changelog
 ================================================================================
 
+v0.7.2 - QuickLoot & Dungeon Tracking
+--------------------------------------------------------------------------------
+[ADDED] Merge previous dungeon runs, with warnings for different or incomplete party rosters.
+[CHANGED] The Roll Tracker can be enabled separately for each character and shows the character's name.
+[FIXED] Completed QuickLoot rolls no longer block the loot queue. Failed automatic rolls remain available for manual rolling.
+[FIXED] Dungeon tracking resumes the same run after a corpse run with the same party.
+
 v0.7.1 - Settings & Loot Windows
 --------------------------------------------------------------------------------
 [IMPROVED] Settings, Roll Tracker, chat reports, Active Rolls, and Material Split share a cleaner layout and consistent controls.

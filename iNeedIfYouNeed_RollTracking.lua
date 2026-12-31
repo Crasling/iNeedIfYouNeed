@@ -118,10 +118,69 @@ local function CaptureParticipants(roll)
 end
 
 local DUNGEON_HISTORY_LIMIT = 10
+local CORPSE_RETURN_SECONDS = 30 * 60
 local currentDungeonRun
 
+local function DungeonMatches(run, dungeon, mapID, difficulty)
+    local sameMap = dungeon and run.dungeon == dungeon
+    if run.mapID and mapID then sameMap = run.mapID == mapID end
+    return sameMap and (not run.difficulty or not difficulty or run.difficulty == difficulty)
+end
+
+local function DungeonRosterSignature(roster)
+    if not IsInGroup() then return end
+    local count = GetNumGroupMembers()
+    if not iNIF.IsSafeValue(count) or type(count) ~= "number" or count < 2 then return end
+    local names = {}
+    for key in pairs(roster or iNIF.RefreshGroupRoster()) do names[#names + 1] = key end
+    if #names ~= count then return end
+    table.sort(names)
+    return table.concat(names, "\n")
+end
+
+local function PlayerIsDead()
+    if not UnitIsDeadOrGhost then return end
+    local ok, dead = pcall(UnitIsDeadOrGhost, "player")
+    if ok and iNIF.IsSafeValue(dead) and type(dead) == "boolean" then return dead end
+end
+
+function iNIF.NoteDungeonDeath()
+    if currentDungeonRun then
+        currentDungeonRun.deathRoster = DungeonRosterSignature() or currentDungeonRun.groupRoster
+    end
+end
+
+function iNIF.NoteDungeonResurrection()
+    if currentDungeonRun and PlayerIsDead() == false then currentDungeonRun.deathRoster = nil end
+end
+
+function iNIF.ClearDungeonCorpseReturn()
+    local runs = iNIFCharDB and iNIFCharDB.dungeonRolls
+    local latest = runs and runs[1]
+    if latest then latest.corpseReturn, latest.deathRoster = nil, nil end
+end
+
+function iNIF.RefreshDungeonRoster(roster)
+    local signature = DungeonRosterSignature(roster)
+    if currentDungeonRun then
+        if signature then
+            currentDungeonRun.groupRoster = signature
+            if currentDungeonRun.deathRoster ~= signature then currentDungeonRun.deathRoster = nil end
+        end
+    else
+        local runs = iNIFCharDB and iNIFCharDB.dungeonRolls
+        local latest = runs and runs[1]
+        if latest and latest.corpseReturn and signature then
+            if signature ~= latest.corpseReturn then latest.corpseReturn = nil end
+            local inInstance, kind = IsInInstance()
+            if iNIF.IsSafeValue(inInstance) and iNIF.IsSafeValue(kind) and inInstance and kind == "party" then
+                iNIF.UpdateDungeonRollRun()
+            end
+        end
+    end
+end
+
 function iNIF.UpdateDungeonRollRun()
-    currentDungeonRun = nil
     local inInstance, instanceType = IsInInstance()
     if not iNIF.IsSafeValue(inInstance) or not iNIF.IsSafeValue(instanceType)
         or type(inInstance) ~= "boolean" or (inInstance and type(instanceType) ~= "string") then return end
@@ -138,37 +197,159 @@ function iNIF.UpdateDungeonRollRun()
 
     local runs = iNIFCharDB.dungeonRolls
     local latest = runs[1]
+    local signature = DungeonRosterSignature()
+    local now = time()
+    currentDungeonRun = nil
     local closed
     if latest and not latest.endedAt then
-        local sameMap = dungeon and latest.dungeon == dungeon
-        if latest.mapID and mapID then sameMap = latest.mapID == mapID end
-        if sameMap and (not latest.difficulty or not difficulty or latest.difficulty == difficulty) then
+        if DungeonMatches(latest, dungeon, mapID, difficulty) then
             latest.mapID = mapID or latest.mapID
             latest.difficulty = difficulty or latest.difficulty
+            latest.groupRoster = signature or latest.groupRoster
+            if PlayerIsDead() == false then latest.deathRoster = nil end
             currentDungeonRun = latest
             return latest
         end
-        latest.endedAt = time()
+        -- Releasing spirit can load the outdoor world before bringing the same
+        -- party back into its dungeon. Remember that specific departure.
+        local deathRoster = latest.deathRoster or (PlayerIsDead() == true and latest.groupRoster)
+        latest.corpseReturn = not inInstance and deathRoster and (not signature or signature == deathRoster) and deathRoster or nil
+        latest.deathRoster = nil
+        latest.endedAt = now
         closed = true
     end
 
     local run
-    if dungeon and iNIFDB.enabled and iNIFDB.rollTracker then
+    if dungeon and iNIFDB.enabled and iNIFCharDB.rollTracker then
+        if latest and latest.endedAt and latest.corpseReturn and DungeonMatches(latest, dungeon, mapID, difficulty)
+            and now >= latest.endedAt and now - latest.endedAt <= CORPSE_RETURN_SECONDS then
+            if signature == latest.corpseReturn then
+                latest.endedAt, latest.corpseReturn, latest.deathRoster = nil, nil, nil
+                latest.groupRoster = signature
+                currentDungeonRun = latest
+                iNIF.UpdateRollTracker()
+                return latest
+            end
+            -- The roster can arrive a little after the loading screen.
+            if not signature and IsInGroup() then return end
+        end
+        if latest then latest.corpseReturn = nil end
         run = {
             dungeon = dungeon,
             mapID = mapID,
             difficulty = difficulty,
-            startedAt = time(),
+            startedAt = now,
+            groupRoster = signature,
             players = {},
             totalRolls = 0,
             history = {},
         }
         table.insert(runs, 1, run)
         if #runs > DUNGEON_HISTORY_LIMIT then table.remove(runs) end
+    elseif inInstance and latest then
+        latest.corpseReturn = nil
     end
     currentDungeonRun = run
     if run or closed then iNIF.UpdateRollTracker() end
     return run
+end
+
+local countFields = { "needs", "greeds", "passes", "wins", "diceCount", "diceTotal" }
+
+function iNIF.AddRollPlayerCounts(totals, player)
+    for _, field in ipairs(countFields) do
+        totals[field] = (totals[field] or 0) + (player[field] or 0)
+    end
+end
+
+function iNIF.MergeRollDiceStats(totals, stats)
+    totals.high = math.max(totals.high or stats.high, stats.high)
+    totals.low = math.min(totals.low or stats.low, stats.low)
+    totals.ones = (totals.ones or 0) + stats.ones
+    totals.hundreds = (totals.hundreds or 0) + stats.hundreds
+    totals.buckets = totals.buckets or { 0, 0, 0, 0, 0 }
+    for index, count in ipairs(stats.buckets) do totals.buckets[index] = totals.buckets[index] + count end
+end
+
+function iNIF.CombineRollPlayers(runs)
+    local players = {}
+    for _, run in ipairs(runs) do
+        for key, player in pairs(run.players) do
+            local combined = players[key]
+            if not combined then
+                combined = { name = player.name }
+                players[key] = combined
+            end
+            combined.class = combined.class or player.class
+            combined.role = combined.role or player.role
+            iNIF.AddRollPlayerCounts(combined, player)
+            if player.diceStats then
+                combined.diceStats = combined.diceStats or {}
+                iNIF.MergeRollDiceStats(combined.diceStats, player.diceStats)
+            end
+        end
+    end
+    return players
+end
+
+function iNIF.GetPreviousDungeonRun(newer)
+    local runs = iNIFCharDB and iNIFCharDB.dungeonRolls
+    for index, run in ipairs(runs or {}) do
+        if run == newer then
+            local older = runs[index + 1]
+            if older and DungeonMatches(older, newer.dungeon, newer.mapID, newer.difficulty) then return older, index + 1 end
+            return
+        end
+    end
+end
+
+local function DungeonRunPartyNames(run)
+    local names = {}
+    local roster = run.groupRoster
+    if type(roster) == "string" then
+        for name in roster:gmatch("[^\n]+") do
+            names[name] = true
+        end
+    end
+    -- Older saved runs may have only the names recorded in roll statistics.
+    for key in pairs(run.players or {}) do names[key] = true end
+    return names, type(roster) == "string" and roster ~= ""
+end
+
+function iNIF.GetDungeonRunPartyMatch(newer, older)
+    local newerNames, newerComplete = DungeonRunPartyNames(newer)
+    local olderNames, olderComplete = DungeonRunPartyNames(older)
+    for name in pairs(newerNames) do
+        if not olderNames[name] then return false end
+    end
+    for name in pairs(olderNames) do
+        if not newerNames[name] then return false end
+    end
+    if newerComplete and olderComplete then return true end
+end
+
+function iNIF.MergeDungeonRuns(newer, older)
+    local previous, index = iNIF.GetPreviousDungeonRun(newer)
+    if not previous or previous ~= older then return false end
+    local history = {}
+    for _, result in ipairs(older.history) do history[#history + 1] = result end
+    for _, result in ipairs(newer.history) do history[#history + 1] = result end
+    newer.players = iNIF.CombineRollPlayers({ newer, older })
+    newer.totalRolls = (newer.totalRolls or 0) + (older.totalRolls or 0)
+    newer.history = history
+    newer.startedAt = older.startedAt
+    newer.groupRoster = newer.groupRoster or older.groupRoster
+    -- Rolls that finish late must keep contributing to the combined record.
+    for _, roll in pairs(iNIF.activeRolls) do
+        if roll.tracker == older then roll.tracker = newer end
+    end
+    for _, entry in ipairs(iNIF.recentlyCompletedRolls) do
+        if entry.roll.tracker == older then entry.roll.tracker = newer end
+    end
+    if currentDungeonRun == older then currentDungeonRun = newer end
+    table.remove(iNIFCharDB.dungeonRolls, index)
+    iNIF.UpdateRollTracker()
+    return true
 end
 
 local choiceFields = { need = "needs", greed = "greeds", pass = "passes" }
@@ -203,7 +384,7 @@ end
 
 function iNIF.RefreshTrackedRollRoles(roster)
     if not iNIFDB.enabled then return end
-    if iNIFDB.rollTracker then
+    if iNIFCharDB.rollTracker then
         local tracker = currentDungeonRun or iNIF.rollTracker
         local trackerChanged
         for key, player in pairs(tracker.players) do
@@ -271,7 +452,7 @@ end
 
 local function TrackRollParticipation(roll, key, playerName, choice, score, historyClass)
     local tracker = roll.tracker
-    if not iNIFDB.rollTracker or not tracker then return end
+    if not iNIFCharDB.rollTracker or not tracker then return end
     local field = choiceFields[choice]
     if not field then return end
 
@@ -312,7 +493,7 @@ end
 
 function iNIF.TrackRollWin(roll, playerName, itemLink, historyClass)
     local tracker = roll.tracker
-    if not iNIFDB.rollTracker or not tracker or roll.lootResult then return false end
+    if not iNIFCharDB.rollTracker or not tracker or roll.lootResult then return false end
     playerName = iNIF.CleanPlayerName(playerName)
     local key = iNIF.GetPlayerKey(playerName)
     if not key then return false end
@@ -338,7 +519,7 @@ local function FindHistoryRoll(lootHandle)
     for rollID, roll in pairs(iNIF.activeRolls) do
         if roll.lootHandle == lootHandle then return roll, rollID end
     end
-    if not iNIFDB.rollTracker then return end
+    if not iNIFCharDB.rollTracker then return end
     iNIF.PruneCompletedLootRolls()
     for _, entry in ipairs(iNIF.recentlyCompletedRolls) do
         if entry.roll.lootHandle == lootHandle then return entry.roll end
@@ -431,7 +612,7 @@ function iNIF.PrepareLootRoll(rollID)
     if not roll then return end
     roll.decisions = roll.decisions or {}
     -- Loot chat can arrive after zoning, so remember where this roll started.
-    if not roll.tracker and iNIFDB.rollTracker then
+    if not roll.tracker and iNIFCharDB.rollTracker then
         roll.tracker = currentDungeonRun or iNIF.UpdateDungeonRollRun() or iNIF.rollTracker
     end
     CaptureParticipants(roll)
@@ -483,7 +664,7 @@ function iNIF.ResolveLootDecision(playerName, itemLink, decision, explicitRollID
         end
         -- The local popup can close before other players choose. These late
         -- decisions belong in history without resuming roll monitoring.
-        if not selected and iNIFDB.rollTracker then
+        if not selected and iNIFCharDB.rollTracker then
             iNIF.PruneCompletedLootRolls()
             for _, completed in ipairs(iNIF.recentlyCompletedRolls) do
                 local roll = completed.roll

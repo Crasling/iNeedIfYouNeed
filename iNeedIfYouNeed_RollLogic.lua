@@ -713,7 +713,7 @@ function iNIF.GetLootRollFrames()
     end
 
     local container = _G.GroupLootContainer
-    if container then
+    if container and iNIF.IsSafeValue(container.rollFrames) and type(container.rollFrames) == "table" then
         for _, frame in pairs(container.rollFrames) do Add(frame) end
     end
     return frames
